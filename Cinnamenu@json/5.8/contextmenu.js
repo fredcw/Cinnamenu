@@ -258,29 +258,6 @@ class ContextMenu {
             this.contextMenuButtons.push(item);
         };
 
-        // Run
-        addMenuItem(new ContextMenuItem(this.applet, _('Run'), 'system-run-symbolic',
-            () => {
-                app.open_new_window(-1);
-                this.applet.menu.close();
-            }
-        ));
-    /*
-        // Run as Root
-        if (GLib.getenv("XDG_SESSION_TYPE").toLowerCase() !== "wayland") {
-            addMenuItem(new ContextMenuItem(this.applet, _('Run as Root'), 'dialog-password-symbolic',
-                () => {
-                    if (app.newAppShouldHighlight) {
-                        app.newAppShouldHighlight = false;
-                        this.applet.display.categoriesView.updateCategoriesShouldHighlight();
-                    }
-                    this.applet.recentApps.add(app.id);
-                    Util.spawn([this.applet.metadata.path + '/rar.sh', app.get_app_info().get_executable()]);
-                    this.applet.menu.close();
-                }
-            ));
-        }
-    */
         //Run with NVIDIA GPU
         if (Main.gpu_offload_supported) {
             addMenuItem( new ContextMenuItem(this.applet, _('Run with NVIDIA GPU'), 'cpu',
@@ -293,9 +270,8 @@ class ContextMenu {
                     this.applet.menu.close();
                 }
             ));
+            this.menu.addMenuItem(new PopupSeparatorMenuItem());
         }
-
-        this.menu.addMenuItem(new PopupSeparatorMenuItem());
 
         // Desktop Actions
         const appInfo = app.get_app_info();
@@ -422,16 +398,6 @@ class ContextMenu {
             addMenuItem( new ContextMenuItem(this.applet, _('App Info'), 'dialog-information',
                 () => {
                     launchPamacForApp(app);
-                    this.applet.menu.close();
-                }
-            ));
-        }
-
-        // Edit file (Ctrl+D)
-        if (app.desktop_file_path) {
-            addMenuItem(new ContextMenuItem(this.applet, _('Edit file'), 'text-editor-symbolic',
-                () => {
-                    Util.spawn(['xdg-open', app.desktop_file_path]);
                     this.applet.menu.close();
                 }
             ));
