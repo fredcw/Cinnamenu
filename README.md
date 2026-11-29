@@ -2,7 +2,7 @@
 
 Cinnamenu
 ========
-_Version: 5.7.3 (updated 15/11/26)_ (Fix multimonitor keybinding issue)
+_Version: 5.7.4 (updated 29/11/26)_ (Show more recents)
 
 Cinnamenu is a full featured alternative to the standard Cinnamon menu with grid layout and customisation options.
 

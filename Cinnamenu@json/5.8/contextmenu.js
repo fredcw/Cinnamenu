@@ -159,7 +159,7 @@ class ContextMenu {
                     this.close();
                 }
             ));
-            this.menu.addMenuItem(new PopupSeparatorMenuItem(this.applet));
+            this.menu.addMenuItem(new PopupSeparatorMenuItem());
         }
         addMenuItem(new ContextMenuItem(this.applet, _('Reset category order'), 'edit-undo-symbolic',
             () => {
@@ -460,7 +460,7 @@ class ContextMenu {
         }
 
         // add/remove favorite
-        this.menu.addMenuItem(new PopupSeparatorMenuItem(this.applet));
+        this.menu.addMenuItem(new PopupSeparatorMenuItem());
         if (XApp.Favorites.get_default().find_by_uri(app.uri) !== null) { //favorite
             addMenuItem( new ContextMenuItem(this.applet, _('Remove from favorites'), 'starred',
                 () => {
@@ -481,7 +481,7 @@ class ContextMenu {
         if (app.isDirectory && this.applet.settings.showCategories) {
             const path = Gio.file_new_for_uri(app.uri).get_path();
             if (!this.applet.getIsFolderCategory(path)) {
-                this.menu.addMenuItem(new PopupSeparatorMenuItem(this.applet));
+                this.menu.addMenuItem(new PopupSeparatorMenuItem());
                 addMenuItem(new ContextMenuItem(this.applet, _('Add folder as category'), 'list-add',
                     () => {
                         if (path === GLib.get_home_dir()) {
@@ -498,7 +498,7 @@ class ContextMenu {
         // Open containing folder
         const folder = file.get_parent();
         if (app.isRecentFile || app.isFavoriteFile || app.isFolderviewFile) {
-            this.menu.addMenuItem(new PopupSeparatorMenuItem(this.applet));
+            this.menu.addMenuItem(new PopupSeparatorMenuItem());
             addMenuItem(new ContextMenuItem(this.applet, _('Open containing folder'), 'go-jump',
                 () => {
                     if (!(this._openContainingFolderUsingDBus && this._openContainingFolderViaDBus(app.uri))) {
@@ -514,7 +514,7 @@ class ContextMenu {
 
         // Move to trash
         if (!app.isFavoriteFile) {
-            this.menu.addMenuItem(new PopupSeparatorMenuItem(this.applet));
+            this.menu.addMenuItem(new PopupSeparatorMenuItem());
 
             const fileInfo = file.query_info('access::can-trash', Gio.FileQueryInfoFlags.NONE, null);
             const canTrash = fileInfo.get_attribute_boolean('access::can-trash');

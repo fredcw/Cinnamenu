@@ -955,8 +955,8 @@ class CinnamenuApplet extends TextIconApplet {
             this.display.appsView.populate(this.listPlaces());
             break;
         case 'recents':
-            const maxItems = this.getNumberOfItemsToFitColumns(6);
-            const maxRecentApps = this.getNumberOfItemsToFitColumns(4);
+            const maxItems = this.getNumberOfItemsToFitColumns(9);
+            const maxRecentApps = this.getNumberOfItemsToFitColumns(6);
 
             this.display.appsView.populate_init();
             const recentApps = this.listRecent_apps(maxRecentApps);
