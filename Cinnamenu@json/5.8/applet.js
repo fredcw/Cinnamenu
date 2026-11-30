@@ -840,7 +840,7 @@ class CinnamenuApplet extends TextIconApplet {
                 categoryButtons[focusedCategoryIndex].selectCategory();
             }
             return Clutter.EVENT_STOP;
-        case symbol === Clutter.unicode_to_keysym("d".charCodeAt(0)) && ctrlKey:
+        case (symbol === Clutter.unicode_to_keysym("d".charCodeAt(0)) || keyCode === 40 ) && ctrlKey:
             if (focusedAppItemExists && appButtons[focusedAppItemIndex].app.isApplication) {
                 const desktop_file_path = appButtons[focusedAppItemIndex].app.desktop_file_path;
                 Util.spawn(['xdg-open', desktop_file_path]);
