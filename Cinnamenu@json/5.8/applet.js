@@ -214,6 +214,8 @@ class CinnamenuApplet extends TextIconApplet {
         { key: 'web-suggestions',           value: 'webSuggestionsOption',  cb: null },
         { key: 'enable-home-folder-search', value: 'searchHomeFolder',      cb: null },
         { key: 'enable-web-history-search', value: 'enableWebHistorySearch', cb: null },
+        { key: 'sort-by-usage',             value: 'sortByUsage',           cb: null },
+        { key: 'app-usage-counts',          value: 'appUsageCounts',        cb: null },
         { key: 'enable-web-bookmarks-search', value: 'enableWebBookmarksSearch', cb: null },
 
         { key: 'menu-icon-custom',          value: 'menuIconCustom',        cb: this._updateIconAndLabel },
@@ -417,6 +419,17 @@ class CinnamenuApplet extends TextIconApplet {
         } else {
             return this.settings.appsGridIconSize;
         }
+    }
+
+    // Bonus added to an app's fuzzy-match score, based on how often it has been launched.
+    // Logarithmic so that early launches matter but heavy use can't dominate indefinitely.
+    getAppUsageBonus(appId) {
+        if (!this.settings.sortByUsage) {
+            return 0;
+        }
+        const counts = this.settings.appUsageCounts || {};
+        const count = Number(counts[appId]) || 0;
+        return count > 0 ? 0.15 * Math.log1p(count) : 0;
     }
 
     getAppIcon(app, size) {
@@ -1158,8 +1171,11 @@ class CinnamenuApplet extends TextIconApplet {
                 return; // Search mode has ended or search string has changed.
             }
 
-            // sort applicationResults[]
-            applicationResults.sort((a, b) => b.score - a.score);
+            // sort applicationResults[] by fuzzy score plus a usage-frequency bonus
+            applicationResults.sort((a, b) =>
+                (b.score + this.getAppUsageBonus(b.id)) -
+                (a.score + this.getAppUsageBonus(a.id))
+            );
 
             // sort fileResults[]
             fileResults.sort((a, b) => b.score - a.score); // Items with equal score are left in existing order.
@@ -2157,6 +2173,11 @@ class RecentApps { // Simple class to remember the last 20 used apps which are s
             recentApps.length = 20;
         }
         this.applet.settings.recentApps = recentApps;
+
+        // Increment usage count for frequency-based search ranking.
+        const counts = Object.assign({}, this.applet.settings.appUsageCounts || {});
+        counts[appId] = (counts[appId] || 0) + 1;
+        this.applet.settings.appUsageCounts = counts;
     }
 
     clear() {
