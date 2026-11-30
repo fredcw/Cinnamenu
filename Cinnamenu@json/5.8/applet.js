@@ -1159,7 +1159,20 @@ class CinnamenuApplet extends TextIconApplet {
             }
 
             // sort applicationResults[]
-            applicationResults.sort((a, b) => b.score - a.score);
+            applicationResults.sort((a, b) => {
+                const diff = b.score - a.score
+                if (diff !== 0) {
+                    return diff;
+                }
+                // If apps have same score, so sort by most recently used
+                const a_pos = this.recentApps.getPosition(a.id);
+                const b_pos = this.recentApps.getPosition(b.id);
+                if (a_pos >= 0 && b_pos >=0) {
+                    return a_pos - b_pos;
+                } else {
+                    return 0;
+                }
+            });
 
             // sort fileResults[]
             fileResults.sort((a, b) => b.score - a.score); // Items with equal score are left in existing order.
@@ -2165,6 +2178,10 @@ class RecentApps { // Simple class to remember the last 20 used apps which are s
 
     getApps(max_count) {
         return this.applet.settings.recentApps.slice(0, max_count);
+    }
+
+    getPosition(appId) {
+        return this.applet.settings.recentApps.indexOf(appId);
     }
 }
 
