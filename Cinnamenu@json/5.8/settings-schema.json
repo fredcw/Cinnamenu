@@ -94,6 +94,7 @@
             "type":"section",
             "title":"Search",
             "keys":[
+                "sort-by-usage",
                 "enable-emoji-search",
                 "web-search-option",
                 "web-search-custom-url",
@@ -332,7 +333,16 @@
         "description":"Show hidden files",
         "tooltip":"Show hidden files in folder view"
     },
-
+    "sort-by-usage":{
+        "type":"switch",
+        "default":true,
+        "description":"Sort search results by usage",
+        "tooltip":"Give frequently used applications higher priority in search results"
+    },
+    "app-usage-counts":{
+        "type":"generic",
+        "default":{}
+    },
     "enable-emoji-search":{
         "type":"checkbox",
         "default":true,

@@ -1169,8 +1169,8 @@ class CinnamenuApplet extends TextIconApplet {
                 let b_pos = this.recentApps.getPosition(b.id);
                 if (a_pos === -1) a_pos = 99;
                 if (b_pos === -1) b_pos = 99;
-                    return a_pos - b_pos;
-            });
+                return a_pos - b_pos;
+	    });
 
             // sort fileResults[]
             fileResults.sort((a, b) => b.score - a.score); // Items with equal score are left in existing order.
