@@ -2,7 +2,7 @@
 
 Cinnamenu
 ========
-_Version: 5.7.4 (updated 29/11/26)_ (Show more recents)
+_Version: 5.7.6 (updated 1/12/26)_ (Improve app search result sorting)
 
 Cinnamenu is a full featured alternative to the standard Cinnamon menu with grid layout and customisation options.
 
