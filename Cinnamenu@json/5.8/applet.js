@@ -1165,13 +1165,11 @@ class CinnamenuApplet extends TextIconApplet {
                     return diff;
                 }
                 // If apps have same score, so sort by most recently used
-                const a_pos = this.recentApps.getPosition(a.id);
-                const b_pos = this.recentApps.getPosition(b.id);
-                if (a_pos >= 0 && b_pos >=0) {
+                let a_pos = this.recentApps.getPosition(a.id);
+                let b_pos = this.recentApps.getPosition(b.id);
+                if (a_pos === -1) a_pos = 99;
+                if (b_pos === -1) b_pos = 99;
                     return a_pos - b_pos;
-                } else {
-                    return 0;
-                }
             });
 
             // sort fileResults[]
