@@ -2,7 +2,7 @@
 
 Cinnamenu
 ========
-_Version: 5.7.7 (updated 26/12/26)_ (Fix accessibility)
+_Version: 5.7.8 (updated 26/12/26)_ (Accessibility tweaks)
 
 Cinnamenu is a full featured alternative to the standard Cinnamon menu with grid layout and customisation options.
 

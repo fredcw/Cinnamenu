@@ -248,7 +248,7 @@ var Sidebar = class Sidebar {
         const style_class = this.applet.settings.useBoxStyle ? 'menu-favorites-box' : 'gridmenu-sidebar-box';
         this.sidebarOuterBox = new St.BoxLayout({
             style_class: style_class,
-            accessible_name: _('Favorites')
+            accessible_name: _('Sidebar')
         });
         this.sidebarOuterBox.add(this.sidebarScrollBox, { });
     }

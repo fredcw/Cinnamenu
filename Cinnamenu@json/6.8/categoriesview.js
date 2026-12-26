@@ -292,7 +292,7 @@ var CategoriesView = class CategoriesView {
         this.categoriesBox = new St.BoxLayout({
             style_class: 'menu-categories-box',
             vertical: true,
-            accessible_role: Atk.Role.MENU,
+            accessible_role: Atk.Role.LIST,
             accessible_name: _('Categories')
         });
         this.groupCategoriesWorkspacesWrapper =

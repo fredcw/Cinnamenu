@@ -554,6 +554,7 @@ var AppsView = class AppsView {
         this.applicationsBoxWrapper = new St.BoxLayout({
             style_class: 'menu-applications-inner-box',
             vertical: true,
+            accessible_role: Atk.Role.LIST,
             accessible_name: _('Applications')
         });
 
@@ -714,7 +715,6 @@ var AppsView = class AppsView {
                 }
             });
         } else {//Rearrange buttons to fit new number of columns.
-            this.applicationsGridBox.hide();//
             const buttons = this.applicationsGridLayout.get_children();
             this.applicationsGridLayout.remove_all_children();
             let column = 0;
@@ -742,7 +742,6 @@ var AppsView = class AppsView {
                     rownum++;
                 }
             });
-            this.applicationsGridBox.show();
         }
 
         this.applicationsGridBox.show();
