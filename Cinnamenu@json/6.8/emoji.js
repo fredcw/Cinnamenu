@@ -52,6 +52,10 @@ var EMOJI = [
 'melting face',
 'disappear dissolve liquid melt'
 ],[
+'🫫',
+'cracking face',
+'breaking crumbling masking resilience reveal tension transformation'
+],[
 '😉',
 'winking face',
 'face wink happy mischievous secret ;) smile eye'
@@ -348,6 +352,10 @@ var EMOJI = [
 'flushed face',
 'dazed face flushed blush shy flattered'
 ],[
+'🫪',
+'distorted face',
+'anxiety bloated panic shocked surprised vulnerable'
+],[
 '🥺',
 'pleading face',
 'begging mercy puppy eyes face'
@@ -640,6 +648,10 @@ var EMOJI = [
 'anger symbol',
 'angry comic mad'
 ],[
+'🫯',
+'fight cloud',
+'argument brawl debate disagreement fight ruckus wrestle'
+],[
 '💥',
 'collision',
 'boom comic bomb explode explosion blown'
@@ -803,6 +815,14 @@ var EMOJI = [
 '👎',
 'thumbs down',
 '-1 down hand thumb thumbsdown no dislike'
+],[
+'🫹',
+'leftwards thumb sign',
+'grip left neutral point that this'
+],[
+'🫺',
+'rightwards thumb sign',
+'grip right neutral point that this'
 ],[
 '✊',
 'raised fist',
@@ -1620,6 +1640,10 @@ var EMOJI = [
 'troll',
 'fairy tale fantasy monster ogre'
 ],[
+'🫈',
+'hairy creature',
+'bigfoot cryptid forest giant sasquatch woodwose yeti'
+],[
 '💆',
 'person getting massage',
 'face massage salon relax'
@@ -1799,6 +1823,10 @@ var EMOJI = [
 '🏃‍♂️‍➡️',
 'man running facing right',
 'man marathon racing running sprint move fast exercise race male'
+],[
+'🧑‍🩰',
+'ballet dancer',
+'ballet dancer'
 ],[
 '💃',
 'woman dancing',
@@ -2652,6 +2680,10 @@ var EMOJI = [
 'dolphin',
 'flipper animal nature fish sea ocean fins beach'
 ],[
+'🫍',
+'orca',
+'marine | ocean | whale'
+],[
 '🦭',
 'seal',
 'sea Lion animal creature sea'
@@ -2695,6 +2727,10 @@ var EMOJI = [
 '🦋',
 'butterfly',
 'insect pretty animal nature caterpillar'
+],[
+'🫌',
+'monarch butterfly',
+'caterpillar change fragile hope insect metamorphosis migration transformation'
 ],[
 '🐛',
 'bug',
@@ -2983,6 +3019,10 @@ var EMOJI = [
 '🥒',
 'cucumber',
 'food pickle vegetable fruit'
+],[
+'🫝',
+'pickle',
+'brine condiment cucumber ferment gherkin relish trouble'
 ],[
 '🥬',
 'leafy green',
@@ -3452,6 +3492,10 @@ var EMOJI = [
 'snow-capped mountain',
 'cold mountain snow snow capped mountain photo nature environment winter'
 ],[
+'🛘',
+'landslide',
+'avalanche danger disaster earthquake mountain mudslide rocks'
+],[
 '⛰️',
 'mountain',
 'photo nature environment'
@@ -3884,6 +3928,10 @@ var EMOJI = [
 'construction',
 'barrier wip progress caution warning'
 ],[
+'🛙',
+'lighthouse',
+'beacon enlightenment guidance hope light maritime navigation sea signal'
+],[
 '⚓',
 'anchor',
 'ship tool ferry sea boat'
@@ -4279,6 +4327,10 @@ var EMOJI = [
 '☄️',
 'comet',
 'space'
+],[
+'🪋',
+'meteor',
+'apocalypse falling fireball gravity rock space star'
 ],[
 '🔥',
 'fire',
@@ -4920,6 +4972,10 @@ var EMOJI = [
 'trumpet',
 'instrument music brass'
 ],[
+'🪊',
+'trombone',
+'brass instrument jazz music sad slide'
+],[
 '🎻',
 'violin',
 'instrument music orchestra symphony'
@@ -5164,6 +5220,10 @@ var EMOJI = [
 'money bag',
 'bag dollar money moneybag payment coins sale'
 ],[
+'🪎',
+'treasure chest',
+'gem gold jewels loot money prize silver valuables wealthe'
+],[
 '🪙',
 'coin',
 'gold metal money silver treasure currency'
@@ -5280,6 +5340,10 @@ var EMOJI = [
 'memo',
 'pencil write documents stationery paper writing legal exam quiz test study compose'
 ],[
+'🪌',
+'eraser',
+'correction delete drawing erase error mistake remove rub undo writing'
+],[
 '💼',
 'briefcase',
 'business documents work law legal job career'
@@ -5395,6 +5459,10 @@ var EMOJI = [
 '🗝️',
 'old key',
 'clue key lock old door password'
+],[
+'🪍',
+'net with handle',
+'catch collect mesh trap'
 ],[
 '🔨',
 'hammer',
@@ -6250,7 +6318,7 @@ var EMOJI = [
 ],[
 '🫟',
 'splatter',
-'drip holi ink liquid mess paint spill stain'
+'drip holi ink liquid mess paint spill stain splash'
 ],[
 '#️⃣',
 'keycap: #',
@@ -7679,7 +7747,276 @@ var EMOJI = [
 '🏴󠁧󠁢󠁷󠁬󠁳󠁿',
 'flag: Wales',
 'flag flag wales welsh'
-]
+],
+
+[ null, _('Unicode') ],
+  // Punctuation, Dashes, Bullets & Quotes
+['•', 'bullet', 'dot point list circle centered middle'],
+['·', 'middle dot', 'middot interpunct centered dot bullet separator'],
+['‣', 'triangular bullet', 'triangle point list'],
+['⁃', 'hyphen bullet', 'dash point list'],
+['—', 'em dash', 'emdash long dash line punctuation'],
+['–', 'en dash', 'endash medium dash range line punctuation'],
+['―', 'horizontal bar', 'quotation dash line long'],
+['‐', 'hyphen', 'dash minus punctuation'],
+['‑', 'non-breaking hyphen', 'nbhyphen dash'],
+['…', 'horizontal ellipsis', 'dots three dots continuation punctuation'],
+['′', 'prime', 'feet minutes single apostrophe quote'],
+['″', 'double prime', 'inches seconds quote'],
+['‴', 'triple prime', 'lines'],
+['‘', 'left single quote', 'curly apostrophe quotation opening'],
+['’', 'right single quote', 'curly apostrophe quotation closing'],
+['“', 'left double quote', 'curly quotation opening'],
+['”', 'right double quote', 'curly quotation closing'],
+['‚', 'single low-9 quote', 'comma quote'],
+['„', 'double low-9 quote', 'german opening quote'],
+['‹', 'single left angle quote', 'guillemet chevron'],
+['›', 'single right angle quote', 'guillemet chevron'],
+['«', 'left double angle quote', 'guillemet chevron french opening'],
+['»', 'right double angle quote', 'guillemet chevron french closing'],
+['§', 'section sign', 'silcrow paragraph law legal'],
+['¶', 'pilcrow', 'paragraph sign return'],
+['†', 'dagger', 'obelisk cross footnote'],
+['‡', 'double dagger', 'diesis footnote'],
+['№', 'numero sign', 'number no symbol'],
+['‽', 'interrobang', 'exclamation question punctuation'],
+['¡', 'inverted exclamation mark', 'spanish upside down'],
+['¿', 'inverted question mark', 'spanish upside down'],
+['‰', 'per mille', 'permille thousand percent'],
+['‱', 'per ten thousand', 'basis point'],
+['⁄', 'fraction slash', 'solidus division'],
+['¦', 'broken bar', 'pipe vertical line'],
+['©', 'copyright sign', 'c circle legal intellectual property'],
+['®', 'registered sign', 'r circle trademark legal'],
+['™', 'trade mark sign', 'tm legal'],
+['℠', 'service mark', 'sm legal'],
+['℗', 'sound recording copyright', 'p circle phonogram'],
+
+// Currencies
+['€', 'euro sign', 'eur currency money europe'],
+['£', 'pound sign', 'gbp sterling currency money uk'],
+['¥', 'yen sign', 'jpy cny yuan currency money japan china'],
+['¢', 'cent sign', 'currency money coin'],
+['¤', 'currency sign', 'generic money'],
+['₹', 'indian rupee sign', 'inr currency money india'],
+['₽', 'russian ruble sign', 'rub currency money russia'],
+['₩', 'won sign', 'krw currency money korea'],
+['₪', 'new sheqel sign', 'ils currency money israel'],
+['₫', 'dong sign', 'vnd currency money vietnam'],
+['฿', 'baht sign', 'thb currency money thailand'],
+['₺', 'turkish lira sign', 'try currency money turkey'],
+['₱', 'peso sign', 'php currency money philippines'],
+['₦', 'naira sign', 'ngn currency money nigeria'],
+['₴', 'hryvnia sign', 'uah currency money ukraine'],
+['₿', 'bitcoin sign', 'btc crypto currency money'],
+['ƒ', 'florin sign', 'guilder function currency'],
+['元', 'yuan character', 'cny rmb currency china'],
+
+// Math Operators & Relations
+['±', 'plus-minus sign', 'plusminus tolerance error math'],
+['∓', 'minus-plus sign', 'minusplus math'],
+['×', 'multiplication sign', 'times multiply cross x math'],
+['÷', 'division sign', 'divide obelus math'],
+['≠', 'not equal to', 'inequality neq math'],
+['≈', 'almost equal to', 'approximately approx tilde math'],
+['≡', 'identical to', 'equivalent congruent triple bar math'],
+['≢', 'not identical to', 'not equivalent math'],
+['≤', 'less-than or equal to', 'le lte inequality math'],
+['≥', 'greater-than or equal to', 'ge gte inequality math'],
+['≪', 'much less-than', 'lt math'],
+['≫', 'much greater-than', 'gt math'],
+['∝', 'proportional to', 'alpha math'],
+['∞', 'infinity', 'lemniscate endless loop math'],
+['√', 'square root', 'radical sqrt math'],
+['∛', 'cube root', 'radical cbrt math'],
+['∜', 'fourth root', 'radical math'],
+['∑', 'n-ary summation', 'sum sigma math'],
+['∏', 'n-ary product', 'prod pi math'],
+['∫', 'integral', 'calculus math'],
+['∬', 'double integral', 'calculus math'],
+['∮', 'contour integral', 'calculus math'],
+['∂', 'partial differential', 'derivative delta math'],
+['∇', 'nabla', 'del gradient vector math'],
+['∆', 'increment', 'delta change triangle math'],
+['∈', 'element of', 'in set member math'],
+['∉', 'not an element of', 'notin set member math'],
+['∋', 'contains as member', 'set math'],
+['∅', 'empty set', 'null void zero math'],
+['∩', 'intersection', 'and cap set math'],
+['∪', 'union', 'or cup set math'],
+['⊂', 'subset of', 'set math'],
+['⊃', 'superset of', 'set math'],
+['⊆', 'subset of or equal to', 'set math'],
+['⊇', 'superset of or equal to', 'set math'],
+['∀', 'for all', 'universal quantifier logic math'],
+['∃', 'there exists', 'existential quantifier logic math'],
+['∄', 'there does not exist', 'logic math'],
+['∴', 'therefore', 'three dots logic proof math'],
+['∵', 'because', 'since three dots logic proof math'],
+['¬', 'not sign', 'negation logic math'],
+['∧', 'logical and', 'conjunction wedge logic math'],
+['∨', 'logical or', 'disjunction vee logic math'],
+['⊕', 'circled plus', 'xor direct sum logic math'],
+['⊗', 'circled times', 'tensor product math'],
+['⊥', 'up tack', 'perpendicular orthogonal bottom math'],
+['∥', 'parallel to', 'lines geometry math'],
+['∠', 'angle', 'geometry math'],
+['≅', 'approximately equal to', 'congruent geometry math'],
+['∼', 'tilde operator', 'similar math'],
+['°', 'degree sign', 'deg temperature angle celsius fahrenheit'],
+['℃', 'degree celsius', 'centigrade temperature weather'],
+['℉', 'degree fahrenheit', 'temperature weather'],
+['µ', 'micro sign', 'mu micron prefix'],
+['Å', 'angstrom sign', 'length unit physics'],
+['−', 'minus sign', 'subtract negative math'],
+['⋅', 'dot operator', 'multiply dot product math'],
+['∗', 'asterisk operator', 'star multiply math'],
+['∘', 'ring operator', 'compose function circle math'],
+['′', 'prime', 'derivative math'],
+
+// Fractions, Superscripts & Subscripts
+['½', 'vulgar fraction one half', 'half 1/2 math'],
+['¼', 'vulgar fraction one quarter', 'quarter 1/4 math'],
+['¾', 'vulgar fraction three quarters', 'three quarters 3/4 math'],
+['⅓', 'vulgar fraction one third', 'third 1/3 math'],
+['⅔', 'vulgar fraction two thirds', 'two thirds 2/3 math'],
+['⅕', 'vulgar fraction one fifth', 'fifth 1/5 math'],
+['⅖', 'vulgar fraction two fifths', '2/5 math'],
+['⅗', 'vulgar fraction three fifths', '3/5 math'],
+['⅘', 'vulgar fraction four fifths', '4/5 math'],
+['⅙', 'vulgar fraction one sixth', '1/6 math'],
+['⅚', 'vulgar fraction five sixths', '5/6 math'],
+['⅛', 'vulgar fraction one eighth', '1/8 math'],
+['⅜', 'vulgar fraction three eighths', '3/8 math'],
+['⅝', 'vulgar fraction five eighths', '5/8 math'],
+['⅞', 'vulgar fraction seven eighths', '7/8 math'],
+['⁰', 'superscript zero', 'power 0'],
+['¹', 'superscript one', 'power 1'],
+['²', 'superscript two', 'squared power 2'],
+['³', 'superscript three', 'cubed power 3'],
+['⁴', 'superscript four', 'power 4'],
+['⁵', 'superscript five', 'power 5'],
+['⁶', 'superscript six', 'power 6'],
+['⁷', 'superscript seven', 'power 7'],
+['⁸', 'superscript eight', 'power 8'],
+['⁹', 'superscript nine', 'power 9'],
+['⁺', 'superscript plus', 'plus charge'],
+['⁻', 'superscript minus', 'minus charge'],
+['ⁿ', 'superscript latin small letter n', 'power n'],
+['₀', 'subscript zero', 'sub 0'],
+['₁', 'subscript one', 'sub 1'],
+['₂', 'subscript two', 'sub 2'],
+['₃', 'subscript three', 'sub 3'],
+['₄', 'subscript four', 'sub 4'],
+['₅', 'subscript five', 'sub 5'],
+['₆', 'subscript six', 'sub 6'],
+['₇', 'subscript seven', 'sub 7'],
+['₈', 'subscript eight', 'sub 8'],
+['₉', 'subscript nine', 'sub 9'],
+
+// Arrows
+['←', 'leftwards arrow', 'left arrow back'],
+['↑', 'upwards arrow', 'up arrow top'],
+['→', 'rightwards arrow', 'right arrow next forward'],
+['↓', 'downwards arrow', 'down arrow bottom'],
+['↔', 'left right arrow', 'bidirectional horizontal'],
+['↕', 'up down arrow', 'bidirectional vertical'],
+['↖', 'north west arrow', 'up left diagonal'],
+['↗', 'north east arrow', 'up right diagonal'],
+['↘', 'south east arrow', 'down right diagonal'],
+['↙', 'south west arrow', 'down left diagonal'],
+['⇐', 'leftwards double arrow', 'implies left'],
+['⇑', 'upwards double arrow', 'up double'],
+['⇒', 'rightwards double arrow', 'implies right arrow'],
+['⇓', 'downwards double arrow', 'down double'],
+['⇔', 'left right double arrow', 'iff equivalent bidirectional'],
+['⇄', 'rightwards arrow over leftwards arrow', 'exchange swap'],
+['⇅', 'upwards arrow leftwards of downwards arrow', 'sort swap'],
+['↵', 'downwards arrow with corner leftwards', 'enter return newline'],
+['↩', 'leftwards arrow with hook', 'return undo reply'],
+['↪', 'rightwards arrow with hook', 'forward redo'],
+['↻', 'clockwise open circle arrow', 'refresh reload repeat'],
+['↺', 'anticlockwise open circle arrow', 'undo counter clockwise'],
+['➜', 'heavy round-tipped rightwards arrow', 'right arrow next'],
+
+// Checkmarks, Crosses & Shapes
+['✓', 'check mark', 'tick yes ok done'],
+['✔', 'heavy check mark', 'tick bold yes ok done'],
+['✗', 'ballot x', 'cross no wrong close'],
+['✘', 'heavy ballot x', 'cross bold no wrong close'],
+['☐', 'ballot box', 'checkbox empty unchecked square'],
+['☑', 'ballot box with check', 'checkbox checked tick'],
+['☒', 'ballot box with x', 'checkbox crossed'],
+['■', 'black square', 'filled box bullet'],
+['□', 'white square', 'empty box outline'],
+['▪', 'black small square', 'filled bullet'],
+['▫', 'white small square', 'empty bullet'],
+['▲', 'black up-pointing triangle', 'filled up'],
+['△', 'white up-pointing triangle', 'empty delta up'],
+['▼', 'black down-pointing triangle', 'filled down'],
+['▽', 'white down-pointing triangle', 'empty down'],
+['◆', 'black diamond', 'filled rhombus'],
+['◇', 'white diamond', 'empty rhombus'],
+['●', 'black circle', 'filled dot bullet'],
+['○', 'white circle', 'empty ring outline'],
+['★', 'black star', 'filled rating favorite'],
+['☆', 'white star', 'empty rating outline'],
+
+// Keyboard, Music & Common Misc
+['⌘', 'place of interest sign', 'command cmd mac apple'],
+['⌥', 'option key', 'opt alt mac'],
+['⇧', 'upwards white arrow', 'shift key'],
+['⌃', 'up arrowhead', 'ctrl control key'],
+['⌫', 'erase to the left', 'backspace delete'],
+['⎋', 'broken circle with northwest arrow', 'esc escape key'],
+['␣', 'open box', 'space spacebar'],
+['♪', 'eighth note', 'music song quaver'],
+['♫', 'beamed eighth notes', 'music song notes'],
+['♭', 'music flat sign', 'flat note'],
+['♯', 'music sharp sign', 'sharp note'],
+['♮', 'music natural sign', 'natural note'],
+['♠', 'black spade suit', 'cards poker'],
+['♣', 'black club suit', 'cards poker'],
+['♥', 'black heart suit', 'cards poker love'],
+['♦', 'black diamond suit', 'cards poker'],
+['♀', 'female sign', 'woman venus gender'],
+['♂', 'male sign', 'man mars gender'],
+['☎', 'black telephone', 'phone call'],
+['✉', 'envelope', 'mail email message'],
+['✂', 'black scissors', 'cut'],
+['✎', 'lower right pencil', 'edit write'],
+['⚠', 'warning sign', 'alert caution exclamation'],
+['⚡', 'high voltage sign', 'lightning bolt power'],
+['☀', 'black sun with rays', 'sunny bright light'],
+['☁', 'cloud', 'weather'],
+['☂', 'umbrella', 'rain weather'],
+['☃', 'snowman', 'winter snow'],
+['☠', 'skull and crossbones', 'danger poison'],
+['☮', 'peace symbol', 'peace'],
+['☯', 'yin yang', 'balance'],
+['☢', 'radioactive sign', 'radiation nuclear'],
+['☣', 'biohazard sign', 'hazard danger'],
+
+// Common Greek Letters
+['α', 'greek small letter alpha', 'alpha math'],
+['β', 'greek small letter beta', 'beta math'],
+['γ', 'greek small letter gamma', 'gamma math'],
+['δ', 'greek small letter delta', 'delta math'],
+['ε', 'greek small letter epsilon', 'epsilon math'],
+['θ', 'greek small letter theta', 'theta angle math'],
+['λ', 'greek small letter lambda', 'lambda wavelength math'],
+['π', 'greek small letter pi', 'pi circle 3.14 math'],
+['σ', 'greek small letter sigma', 'sigma std dev math'],
+['φ', 'greek small letter phi', 'phi golden ratio math'],
+['ψ', 'greek small letter psi', 'psi wave function math'],
+['ω', 'greek small letter omega', 'omega angular velocity math'],
+['Ω', 'greek capital letter omega', 'ohm resistance electrical'],
+['Σ', 'greek capital letter sigma', 'sum summation math'],
+['Δ', 'greek capital letter delta', 'change difference math'],
+['Φ', 'greek capital letter phi', 'phi math'],
+['Π', 'greek capital letter pi', 'product math'],
+['Λ', 'greek capital letter lambda', 'lambda math']
+
 ];
 
 //this list is taken from https://unicode.org/emoji/charts/full-emoji-modifiers.html
@@ -7715,6 +8052,8 @@ var MODED = [
 '🫵🏻',
 '👍🏻',
 '👎🏻',
+'🫹🏻',
+'🫺🏻',
 '✊🏻',
 '👊🏻',
 '🤛🏻',
@@ -7945,6 +8284,7 @@ var MODED = [
 '🏃🏻‍➡️',
 '🏃🏻‍♀️‍➡️',
 '🏃🏻‍♂️‍➡️',
+'🧑🏻‍🩰',
 '💃🏻',
 '🕺🏻',
 '🕴🏻',

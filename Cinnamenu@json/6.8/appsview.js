@@ -52,7 +52,7 @@ class AppButton {
                 });
             }
         } else if (this.app.emoji) {//emoji search result
-            this.icon = new St.Label({ style: 'color: white; font-size: ' +
+            this.icon = new St.Label({ style: 'font-size: ' +
                                             (Math.round(this.applet.getAppIconSize() * 0.85)) + 'px;'});
             this.icon.get_clutter_text().set_text(this.app.emoji);
         } else if (this.app.isApplication) {//isApplication
@@ -448,10 +448,10 @@ class Subheading {
 
         if (this.clickAction) {
             let accName = subheadingText;
-            if (subheadingText.endsWith(' ▽')) {
+            if (subheadingText.endsWith(' ▼')) {
                 accName = subheadingText.slice(0, -2);
                 setAccessibleExpanded(this.actor, true, true);
-            } else if (subheadingText.endsWith(' ▷')) {
+            } else if (subheadingText.endsWith(' ▶')) {
                 accName = subheadingText.slice(0, -2);
                 setAccessibleExpanded(this.actor, true, false);
         }

@@ -1025,11 +1025,11 @@ class CinnamenuApplet extends TextIconApplet {
                     if (category.name == emojiCategory) {
                         this.display.appsView.populate_add(
                             this.listEmojiByRange(category.start, category.end),
-                            category.name + ' ▽',//🞃⏷▽⯆
+                            category.name + ' ▼',//🞃⏷▽⯆
                             () => this.setActiveCategory('emoji:', 'apps', category.name)
                         );
                     } else {
-                        this.display.appsView.populate_add([], category.name + ' ▷',//🞂⏵▷⯈
+                        this.display.appsView.populate_add([], category.name + ' ▶',//🞂⏵▷⯈
                             () => {
                                 // Without first calling setActiveCategory('emoji:') and then using
                                 // Meta.later_add(), both of which should be unnecessary, the menu will
