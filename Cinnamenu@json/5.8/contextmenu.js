@@ -1,6 +1,7 @@
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const St = imports.gi.St;
+const Atk = imports.gi.Atk;
 const Clutter = imports.gi.Clutter;
 const XApp = imports.gi.XApp;
 const Meta = imports.gi.Meta;
@@ -10,45 +11,75 @@ const {changeModeGFile} = imports.misc.fileUtils;
 const {SignalManager} = imports.misc.signalManager;
 const Util = imports.misc.util;
 
-const {_, launchPamacForApp} = require('./utils');
+const {
+    _,
+    launchPamacForApp,
+    setAccessibleFocus,
+    setAccessibleEnabled
+} = require('./utils');
 const {MODABLE, MODED} = require('./emoji');
 
 class ContextMenuItem extends PopupBaseMenuItem {
     constructor(applet, label, iconName, action, insensitive = false) {
         super({focusOnHover: false});
         this.applet = applet;
+        this.has_focus = false;
+        this.insensitive = insensitive;
+
         if (iconName) {
-            const icon = new St.Icon({ style_class: 'popup-menu-icon', icon_name: iconName,
-                                                                icon_type: St.IconType.SYMBOLIC});
+            const icon = new St.Icon({
+                style_class: 'popup-menu-icon',
+                icon_name: iconName,
+                icon_type: St.IconType.SYMBOLIC
+            });
             this.addActor(icon, {span: 0});
         }
-        this.addActor(new St.Label({text: label}));
+
+        this.label = new St.Label({text: label});
+        this.addActor(this.label);
+        this.actor.set_label_actor(this.label);
+        this.actor.set_accessible_name(label);
 
         this.signals = new SignalManager(null);
         this.action = action;
-        if (this.action === null && !insensitive) {//"Open with" item
+        if (this.action === null && !insensitive) { // "Open with" subtitle item
             this.actor.add_style_class_name('popup-subtitle-menu-item');
+            this.actor.accessible_role = Atk.Role.HEADING;
         } else if (insensitive) {//greyed out item
             this.actor.add_style_pseudo_class('insensitive');
+            setAccessibleEnabled(this.actor, false);
         }
+
         this.signals.connect(this.actor, 'enter-event', this.handleEnter.bind(this));
         this.signals.connect(this.actor, 'leave-event', this.handleLeave.bind(this));
+    }
+
+    setFocused(focused) {
+        if (this.has_focus === focused) {
+            return;
+        }
+        this.has_focus = focused;
+        if (focused) {
+            this.actor.add_style_pseudo_class('hover');
+            this.actor.add_style_pseudo_class('active');
+        } else {
+            this.actor.remove_style_pseudo_class('hover');
+            this.actor.remove_style_pseudo_class('active');
+        }
+        setAccessibleFocus(this.actor, focused);
     }
 
     handleEnter(actor, e) {
         if (this.action === null) {
             return Clutter.EVENT_STOP;
         }
-        this.has_focus = true;
-        this.actor.add_style_pseudo_class('hover');
-        this.actor.add_style_pseudo_class('active');
+        this.applet.display.contextMenu.clearFocusedItem();
+        this.setFocused(true);
         return Clutter.EVENT_STOP;
     }
 
     handleLeave(actor, e) {
-        this.has_focus = false;
-        this.actor.remove_style_pseudo_class('hover');
-        this.actor.remove_style_pseudo_class('active');
+        this.setFocused(false);
         return Clutter.EVENT_STOP;
     }
 
@@ -61,25 +92,28 @@ class ContextMenuItem extends PopupBaseMenuItem {
     }
 
     destroy() {
+        this.setFocused(false);
         this.signals.disconnectAllSignals();
         PopupBaseMenuItem.prototype.destroy.call(this);
     }
 }
 
-class ContextMenu {
+var ContextMenu = class ContextMenu {
     constructor(applet) {
         this.applet = applet;
         this.menu = new PopupMenu(this.applet.actor /*,St.Side.TOP*/);
+        this.menu.actor.accessible_role = Atk.Role.MENU;
         this.menu.actor.hide();
         this.contextMenuBox = new St.BoxLayout({ style_class: '', vertical: true, reactive: true });
         this.contextMenuBox.add_actor(this.menu.actor);
 
         this.contextMenuButtons = [];
+        this._callerButton = null;
         this._openContainingFolderUsingDBus = true;
         this.isOpen = false;
     }
 
-    openAppContextMenu(app, e, buttonActor) {
+    openAppContextMenu(app, e, buttonActor, callerButton = null) {
         //e is used to position context menu at mouse coords. If keypress opens menu then
         //e is undefined and buttonActor position is used instead.
         this.contextMenuButtons.forEach(button => button.destroy());
@@ -132,10 +166,10 @@ class ContextMenu {
         } else {
             return;
         }
-        this._showMenu(e, buttonActor);
+        this._showMenu(e, buttonActor, callerButton);
     }
 
-    openCategoryContextMenu(categoryId, e, buttonActor) {
+    openCategoryContextMenu(categoryId, e, buttonActor, callerButton = null) {
         //e is used to position context menu at mouse coords. If keypress opens menu then
         //e is undefined and buttonActor position is used instead.
         this.contextMenuButtons.forEach(button => button.destroy());
@@ -169,7 +203,7 @@ class ContextMenu {
             }
         ));
 
-        this._showMenu(e, buttonActor);
+        this._showMenu(e, buttonActor, callerButton);
     }
 
     openAppsViewContextMenu(event) {
@@ -187,15 +221,15 @@ class ContextMenu {
                 addMenuItem(new ContextMenuItem(this.applet, _('List settings apps separately'), null,
                             () => {
                                 this.applet.settings.allAppsOldStyle = false;
-                                this.close();
-                                this.applet.setActiveCategory(this.applet.currentCategory);
+                                this.close(false);
+                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
                             }));
             } else {
                 addMenuItem(new ContextMenuItem(this.applet, _('Single list style'), null,
                             () => {
                                 this.applet.settings.allAppsOldStyle = true;
-                                this.close();
-                                this.applet.setActiveCategory(this.applet.currentCategory);
+                                this.close(false);
+                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
                             }));
             }
         } else if (this.applet.currentCategory.startsWith('/')) {
@@ -203,26 +237,31 @@ class ContextMenu {
                 addMenuItem(new ContextMenuItem(this.applet, _('Hide hidden files'), null,
                             () => {
                                 this.applet.settings.showHiddenFiles = false;
-                                this.close();
-                                this.applet.setActiveCategory(this.applet.currentCategory);
+                                this.close(false);
+                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
                             }));
             } else {
                 addMenuItem(new ContextMenuItem(this.applet, _('Show hidden files'), null,
                             () => {
                                 this.applet.settings.showHiddenFiles = true;
-                                this.close();
-                                this.applet.setActiveCategory(this.applet.currentCategory);
+                                this.close(false);
+                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
                             }));
             }
         }
 
-        this._showMenu(event);
+        this._showMenu(event, null, null);
     }
 
-    _showMenu(e, buttonActor) {
+    _showMenu(e, buttonActor, callerButton = null) {
         //----Position and open context menu----
         this.isOpen = true;
         this.applet.resizer.inhibit_resizing = true;
+        this._callerButton = callerButton;
+
+        if (this._callerButton && this._callerButton.actor) {
+            setAccessibleFocus(this._callerButton.actor, false);
+        }
 
         const monitor = Main.layoutManager.findMonitorForActor(this.menu.actor);
         let mx, my;
@@ -249,7 +288,28 @@ class ContextMenu {
         // St.Side because in some themes it looks like it should be attached to a panel but isn't.
         // Ideally, a proper floating popup menu should be coded.
         this.menu.open(true);
+
+        if (!e) {
+            this.focusFirstActionableItem();
+        }
+    }
+
+    clearFocusedItem() {
+        if (!this.contextMenuButtons) {
         return;
+    }
+        this.contextMenuButtons.forEach(button => {
+            if (button.has_focus) {
+                button.setFocused(false);
+            }
+        });
+    }
+
+    focusFirstActionableItem() {
+        const firstActionable = this.contextMenuButtons.find(button => button.action !== null);
+        if (firstActionable) {
+            firstActionable.handleEnter();
+        }
     }
 
     _populateContextMenu_apps(app) {
@@ -260,7 +320,7 @@ class ContextMenu {
 
         //Run with NVIDIA GPU
         if (Main.gpu_offload_supported) {
-            addMenuItem( new ContextMenuItem(this.applet, _('Run with NVIDIA GPU'), 'cpu',
+            addMenuItem( new ContextMenuItem(this.applet, _('Offload_launch'), 'xsi-cpu',
                 () => {
                     try {
                         app.launch_offloaded(0, [], -1);
@@ -330,7 +390,7 @@ class ContextMenu {
         }
 
         //Add to panel
-        addMenuItem(new ContextMenuItem(this.applet, _('Add to panel'), 'list-add',
+        addMenuItem(new ContextMenuItem(this.applet, _('Add to panel'), 'xsi-list-add',
             () => {
                 if (!Main.AppletManager.get_role_provider_exists(Main.AppletManager.Roles.PANEL_LAUNCHER)) {
                     const new_applet_id = global.settings.get_int('next-applet-id');
@@ -527,8 +587,8 @@ class ContextMenu {
                         } catch (e) {
                             Main.notify(_('Error while moving file to trash:'), e.message);
                         }
-                        this.applet.setActiveCategory(this.applet.currentCategory);
-                        this.close();
+                        this.close(false);
+                        this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
                     }
                 ));
             } else { // show insensitive item
@@ -563,26 +623,29 @@ class ContextMenu {
     }
 
     getCurrentlyFocusedMenuItem() {
-        if (!this.isOpen) {
+        if (!this.isOpen || this.contextMenuButtons.length === 0) {
             return -1;
         }
 
-        let focusedButton = this.contextMenuButtons.findIndex(button => button.has_focus);
-        if (focusedButton < 0) {
-            focusedButton = 0;
-        }
-        return focusedButton;
+        return this.contextMenuButtons.findIndex(button => button.has_focus);
     }
 
-    close() {
+    close(restoreFocus = true) {
+        this.clearFocusedItem();
         this.menu.close();
         this.isOpen = false;
         this.applet.resizer.inhibit_resizing = false;
+
+        if (restoreFocus && this._callerButton && this._callerButton.has_focus && this.applet.menu.isOpen) {
+            setAccessibleFocus(this._callerButton.actor, true);
+        }
+        this._callerButton = null;
     }
 
     destroy() {
         this.contextMenuButtons.forEach(button => button.destroy());
         this.contextMenuButtons = null;
+        this._callerButton = null;
         //this.menu.destroy(); //causes errors in .xsession-errors??
         this.contextMenuBox.destroy();
     }

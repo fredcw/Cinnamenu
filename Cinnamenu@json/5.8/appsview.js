@@ -13,6 +13,10 @@ const {DragMotionResult, makeDraggable} = imports.ui.dnd;
 const {
     _,
     wordWrap,
+    escapeMarkup,
+    setAccessibleFocus,
+    setAccessibleDescription,
+    setAccessibleExpanded,
     getThumbnail_gicon,
     showTooltip,
     hideTooltipIfVisible,
@@ -25,6 +29,7 @@ class AppButton {
     constructor(applet, app) {
         this.applet = applet;
         this.app = app;
+        this.has_focus = false;
         const isListView = this.applet.settings.applicationsViewMode === ApplicationsViewMode.LIST;
         this.signals = new SignalManager(null);
 
@@ -42,7 +47,7 @@ class AppButton {
                 getThumbnail_gicon(this.app.uri, this.app.mimeType, (thumbnailGicon) => {
                     if (thumbnailGicon && this.icon) {
                         this.icon.gicon = thumbnailGicon;
-            }
+                    }
                 });
             }
         } else if (this.app.emoji) {//emoji search result
@@ -67,9 +72,8 @@ class AppButton {
             this.label.style = 'font-weight: bold;';
         }
         //set label text
-        let name = this.app.name.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-        let description = this.app.description ?
-                            this.app.description.replace(/&/g, '&amp;').replace(/</g, '&lt;') : '';
+        const name = escapeMarkup(this.app.name);
+        const description = this.app.description ? escapeMarkup(this.app.description) : '';
         let markup = '<span>' + name + '</span>';
         if (this.applet.settings.descriptionPlacement === DescriptionPlacement.UNDER && description) {
             markup += '\n<span size="small">' + description + '</span>';
@@ -103,6 +107,16 @@ class AppButton {
             x_align: isListView ? St.Align.START : St.Align.MIDDLE,
             y_align: St.Align.MIDDLE
         });
+
+        // Accessibility
+        let accName = this.app.name;
+        if (this.applet.settings.descriptionPlacement === DescriptionPlacement.UNDER && this.app.description) {
+            accName += '. ' + this.app.description;
+        }
+        this.actor.set_accessible_name(accName);
+        if (this.applet.settings.descriptionPlacement === DescriptionPlacement.TOOLTIP && this.app.description) {
+            setAccessibleDescription(this.actor, this.app.description);
+        }
 
         this._setNewAppHighlightClass();
 
@@ -171,14 +185,22 @@ class AppButton {
         this.signals.connect(this.actor, 'leave-event', this.handleLeave.bind(this));
     }
 
+    setFocused(focused) {
+        if (this.has_focus === focused) {
+            return;
+        }
+        this.has_focus = focused;
+        setAccessibleFocus(this.actor, focused);
+    }
+
     _setButtonStyleNormal() {
-        this.has_focus = false;
+        this.setFocused(false);
         this.actor.set_style_class_name('menu-application-button');
         if (this.applet.settings.useTileStyle) this._addTileStyle();
     }
 
     _setButtonStyleSelected() {
-        this.has_focus = true;
+        this.setFocused(true);
         this.actor.set_style_class_name('menu-application-button-selected');
 
         if (this.applet.settings.useTileStyle) this._addTileStyle();
@@ -253,11 +275,10 @@ class AppButton {
             return Clutter.EVENT_STOP;
         }
 
-        let tooltipMarkup = '<span>' + wordWrap(this.app.name) + '</span>';
+        let tooltipMarkup = '<span>' + escapeMarkup(wordWrap(this.app.name)) + '</span>';
         if (this.app.description) {
-            tooltipMarkup += '\n<span size="small">' + wordWrap(this.app.description) + '</span>';
+            tooltipMarkup += '\n<span size="small">' + escapeMarkup(wordWrap(this.app.description)) + '</span>';
         }
-        tooltipMarkup = tooltipMarkup.replace(/&/g, '&amp;');
 
         let [x, y] = this.actor.get_transformed_position();
         let {width, height} = this.actor;
@@ -280,6 +301,7 @@ class AppButton {
         }
         this._setButtonStyleNormal();
         hideTooltipIfVisible();
+        return true;
     }
 
     _handleButtonRelease(actor, event) {
@@ -322,7 +344,7 @@ class AppButton {
             this.app.open_new_window(-1);
             this.applet.menu.close();
         } else if ((this.app.isDirectory && !this.app.isPlace) || this.app.isBackButton) {
-            this.applet.setActiveCategory(Gio.File.new_for_uri(this.app.uri).get_path());
+            this.applet.setActiveCategory(Gio.File.new_for_uri(this.app.uri).get_path(), 'apps');
             // don't menu.close()
         } else if (this.app.isFolderviewFile || this.app.isRecentFile ||
                    this.app.isFavoriteFile || (this.app.isDirectory && this.app.isPlace)) {
@@ -336,7 +358,7 @@ class AppButton {
         } else if (this.app.isClearRecentsButton) {
             this.applet.recentApps.clear();
             this.applet.recentManagerDefault.purge_items();
-            this.applet.setActiveCategory('recents');
+            this.applet.setActiveCategory('recents', 'apps');
             // don't menu.close
         } else if (this.app.isSearchResult && this.app.emoji) {
             this.applet.menu.close();
@@ -377,7 +399,7 @@ class AppButton {
     openContextMenu(e) {
         this._setButtonStyleSelected();
         hideTooltipIfVisible();
-        this.applet.display.contextMenu.openAppContextMenu(this.app, e, this.actor);
+        this.applet.display.contextMenu.openAppContextMenu(this.app, e, this.actor, this);
     }
 
     _resetAllAppsOpacity() {
@@ -386,6 +408,7 @@ class AppButton {
     }
 
     destroy() {
+        this.setFocused(false);
         this.signals.disconnectAllSignals();
         hideTooltipIfVisible();
 
@@ -402,39 +425,68 @@ class Subheading {
         this.applet = applet;
         this.subheadingText = subheadingText;
         this.clickAction = clickAction;
+        this.isSubheading = true;
+        this.has_focus = false;
         this.signals = new SignalManager(null);
+
         this.subheading = new St.Label({
             text: subheadingText,
             x_expand: true,
             reactive: true,
-            accessible_role: Atk.Role.HEADING
+            accessible_role: clickAction ? Atk.Role.LABEL : Atk.Role.HEADING
         });
+
         const subheadingStyleClass =
                 clickAction?'menu-applications-subheading-clickable':'menu-applications-subheading';
-        this.subheadingBox = new St.BoxLayout({ style_class: subheadingStyleClass, reactive: true });
-        this.subheadingBox.add(this.subheading, {});
+        this.actor = new St.BoxLayout({
+            style_class: subheadingStyleClass,
+            reactive: true,
+            accessible_role: clickAction ? Atk.Role.PUSH_BUTTON : Atk.Role.PANEL
+        });
+        this.actor.add(this.subheading, {});
 
         if (this.clickAction) {
-            this.signals.connect(this.subheading, 'button-press-event', (...args) =>
-                                                                this._handleButtonPress(...args));
+            let accName = subheadingText;
+            if (subheadingText.endsWith(' ▼')) {
+                accName = subheadingText.slice(0, -2);
+                setAccessibleExpanded(this.actor, true, true);
+            } else if (subheadingText.endsWith(' ▶')) {
+                accName = subheadingText.slice(0, -2);
+                setAccessibleExpanded(this.actor, true, false);
         }
-        this.signals.connect(this.subheadingBox, 'enter-event', this.handleEnter.bind(this));
-        this.signals.connect(this.subheadingBox, 'leave-event', this.handleLeave.bind(this));
+            this.actor.set_accessible_name(accName);
+            this.signals.connect(this.actor, 'button-release-event', (...args) =>
+                                                                this._handleButtonRelease(...args));
+        }
+        this.signals.connect(this.actor, 'enter-event', this.handleEnter.bind(this));
+        this.signals.connect(this.actor, 'leave-event', this.handleLeave.bind(this));
     }
 
-    _handleButtonPress(actor, e) {
+    setFocused(focused) {
+        if (this.has_focus === focused) {
+            return;
+        }
+        this.has_focus = focused;
+        setAccessibleFocus(this.actor, focused);
+    }
+
+    _handleButtonRelease(actor, e) {
         const button = e.get_button();
         if (button === Clutter.BUTTON_PRIMARY) {
             if (this.applet.display.contextMenu.isOpen) {
                 this.applet.display.contextMenu.close();
                 return Clutter.EVENT_STOP;
             }
-            if (this.clickAction) {
-                this.clickAction();
-            }
+            this.activate();
             return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;
+    }
+
+    activate() {
+        if (this.clickAction) {
+            this.clickAction();
+        }
     }
 
     handleEnter(actor, event) {
@@ -444,9 +496,12 @@ class Subheading {
 
         if (event) {//mouse
             this.applet.display.clearFocusedActors();
+        } else {
+            scrollToButton(this, this.applet.settings.enableAnimation);
         }
 
-        this.subheadingBox.add_style_pseudo_class('hover');
+        this.setFocused(true);
+        this.actor.add_style_pseudo_class('hover');
 
         return Clutter.EVENT_STOP;
     }
@@ -455,19 +510,20 @@ class Subheading {
         if (this.applet.display.contextMenu.isOpen || !this.clickAction) {
             return Clutter.EVENT_PROPAGATE;
         }
-        if (this.subheadingBox.has_style_pseudo_class('hover')) {
-            this.subheadingBox.remove_style_pseudo_class('hover');
+        this.setFocused(false);
+        if (this.actor.has_style_pseudo_class('hover')) {
+            this.actor.remove_style_pseudo_class('hover');
         }
         hideTooltipIfVisible();
 
         return Clutter.EVENT_STOP;
     }
 
-
     destroy(){
+        this.setFocused(false);
         this.signals.disconnectAllSignals();
         this.subheading.destroy();
-        this.subheadingBox.destroy();
+        this.actor.destroy();
     }
 }
 
@@ -476,7 +532,7 @@ class Subheading {
  * in this.buttonStore[] array for later reuse otherwise new AppButton's would need to be created
  * each time a category is clicked on. Only the .actor property of the AppButton is used to populate
  * the actual GridLayout*/
-class AppsView {
+var AppsView = class AppsView {
     constructor(applet) {
         this.applet = applet;
         this.buttonStore = [];
@@ -490,10 +546,15 @@ class AppsView {
         });
         this.applicationsGridLayout = new Clutter.Actor({ layout_manager: new Clutter.GridLayout() });
         this.applicationsGridBox.set_child(this.applicationsGridLayout);
-        this.headerText = new St.Label({ style_class: 'menu-applications-header-text' });
+        this.headerText = new St.Label({
+            style_class: 'menu-applications-header-text',
+            accessible_role: Atk.Role.HEADING
+        });
         this.applicationsBoxWrapper = new St.BoxLayout({
             style_class: 'menu-applications-inner-box',
-            vertical: true
+            vertical: true,
+            accessible_role: Atk.Role.LIST,
+            accessible_name: _('Applications')
         });
 
         this.applicationsBoxWrapper.add(this.headerText, { x_fill: false, x_align: St.Align.MIDDLE });
@@ -548,6 +609,7 @@ class AppsView {
 
         if (headerText) {
             this.headerText.set_text(headerText);
+            this.headerText.set_accessible_name(headerText);
             this.headerText.show();
         } else {
             this.headerText.hide();
@@ -570,19 +632,20 @@ class AppsView {
 
             const subheading = new Subheading(this.applet, subheadingText, subheadingClickAction);
             if (this.applet.settings.applicationsViewMode === ApplicationsViewMode.LIST) {
-                this.applicationsListBox.add(subheading.subheadingBox);
+                this.applicationsListBox.add(subheading.actor);
             } else {
                 gridLayout.attach(
-                    subheading.subheadingBox,
+                    subheading.actor,
                     this.column,
                     this.rownum,
                     this.getGridValues().columns,
                     1
                 );
+                subheading.actor.layout_column = 0;
                 this.rownum++;
             }
 
-            subheading.subheadingBox.show();
+            subheading.actor.show();
             this.subheadings.push(subheading);
         }
 
@@ -629,6 +692,15 @@ class AppsView {
         }
     }
 
+    focusSubheadingByPrefix(prefix) {
+        const buttons = this.getActiveButtons();
+        const match = buttons.find(btn => btn.isSubheading && btn.subheadingText.startsWith(prefix));
+        if (match && !match.has_focus) {
+            this.applet.display.clearFocusedActors();
+            match.handleEnter();
+        }
+    }
+
     resizeGrid() {
         this.applicationsGridBox.hide();//for performance
 
@@ -642,7 +714,6 @@ class AppsView {
                 }
             });
         } else {//Rearrange buttons to fit new number of columns.
-            this.applicationsGridBox.hide();//
             const buttons = this.applicationsGridLayout.get_children();
             this.applicationsGridLayout.remove_all_children();
             let column = 0;
@@ -666,10 +737,10 @@ class AppsView {
                         rownum++;
                     }
                     gridLayout.attach(actor, column, rownum, newcolumnCount, 1);
+                    actor.layout_column = 0;
                     rownum++;
                 }
             });
-            this.applicationsGridBox.show();
         }
 
         this.applicationsGridBox.show();
@@ -691,6 +762,13 @@ class AppsView {
             const foundButton = this.buttonStore.find(button => button.actor === child);
             if (foundButton) {
                 activeButtons.push(foundButton);
+                return;
+            }
+            if (this.subheadings) {
+                const foundSubheading = this.subheadings.find(sub => sub.clickAction && sub.actor === child);
+                if (foundSubheading) {
+                    activeButtons.push(foundSubheading);
+                }
             }
         });
         return activeButtons;
@@ -709,7 +787,11 @@ class AppsView {
     }
 
     leaveAppsViewFocusedActor() {
-        this.getActiveButtons().forEach(button => { if (button.has_focus) button.handleLeave(); });
+        this.getActiveButtons().forEach(button => {
+            if (button.has_focus) {
+                button.handleLeave();
+            }
+        });
     }
 
     getActiveContainer() {

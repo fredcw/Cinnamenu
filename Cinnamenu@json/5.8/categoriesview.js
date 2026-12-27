@@ -6,7 +6,12 @@ const St = imports.gi.St;
 const {SignalManager} = imports.misc.signalManager;
 const {DragMotionResult, makeDraggable} = imports.ui.dnd;
 
-const {_, scrollToButton} = require('./utils');
+const {
+    _,
+    scrollToButton,
+    setAccessibleFocus,
+    setAccessibleEnabled
+} = require('./utils');
 
 let buttonTimeoutId = null;
 function clearButtonTimeout() {
@@ -55,12 +60,16 @@ class CategoryButton {
         }
 
         //---label
-        this.category_name = category_name ? category_name : '';//is this needed?
+        this.category_name = category_name ? category_name : '';
         this.label = new St.Label({
             text: this.category_name,
             style_class: 'menu-category-button-label'
         });
         this.actor.add(this.label, {x_fill: false, y_fill: false, y_align: St.Align.MIDDLE});
+
+        //---Accessibility
+        this.actor.set_label_actor(this.label);
+        this.actor.set_accessible_name(this.category_name);
 
         //---dnd
         this.actor._delegate = {
@@ -108,6 +117,14 @@ class CategoryButton {
         this.signals.connect(this.actor, 'button-release-event', this._handleButtonRelease.bind(this));
     }
 
+    setFocused(focused) {
+        if (this.has_focus === focused) {
+            return;
+        }
+        this.has_focus = focused;
+        setAccessibleFocus(this.actor, focused);
+    }
+
     setHighlight(on) {
         if (on) {
             if (!this.actor.has_style_pseudo_class('highlighted')) {
@@ -144,7 +161,7 @@ class CategoryButton {
     }
 
     selectCategory() {
-        this.applet.setActiveCategory(this.id);
+        this.applet.setActiveCategory(this.id, 'category');
     }
 
     handleEnter(actor, event) {
@@ -167,21 +184,25 @@ class CategoryButton {
             return Clutter.EVENT_PROPAGATE;
         }
 
-        this.applet.display.categoriesView.allButtonsRemoveFocusAndHover();
-        this.has_focus = true;
-
         if (event) { // mouse
             this.applet.display.clearFocusedActors();
         } else { // keypress
+            this.applet.display.categoriesView.allButtonsRemoveFocusAndHover();
             scrollToButton(this, this.applet.settings.enableAnimation);
         }
 
-        // No need to continue if current category is already selected
+        this.setFocused(true);
+        clearButtonTimeout();
+
+        // No need to re-select if current category is already selected, but still keep focus/hover.
         if (this.id === this.applet.currentCategory ||
             this.id === 'emoji:' && this.applet.currentCategory.startsWith('emoji:')) {
+            if (this.applet.settings.categoryClick) {
+                this.actor.add_style_pseudo_class('hover');
+            }
             return Clutter.EVENT_PROPAGATE;
         }
-        clearButtonTimeout();
+
         if (this.applet.settings.categoryClick) {
             this.actor.add_style_pseudo_class('hover');
         } else {
@@ -199,10 +220,11 @@ class CategoryButton {
 
         // return focus to currently active category
         this.applet.display.categoriesView.setCategoryFocus(this.applet.currentCategory);
+        return true;
     }
 
     removeFocusAndHover() {
-        this.has_focus = false;
+        this.setFocused(false);
 
         if (this.actor.has_style_pseudo_class('hover')) {
             this.actor.remove_style_pseudo_class('hover');
@@ -225,33 +247,31 @@ class CategoryButton {
             this.selectCategory();
             return Clutter.EVENT_STOP;
         } else if (button === Clutter.BUTTON_SECONDARY) {
-            if (this.actor.has_style_class_name('menu-category-button-hover')) {
-                // Remove focus from this category button before opening it's context menu.
-                // Todo: Ideally this button should retain focus style to indicate the button the
-                // context menu was opened on.
-                this.removeFocusAndHover();
-            }
             this.openContextMenu(event);
             return Clutter.EVENT_STOP;
         }
+        return Clutter.EVENT_PROPAGATE;
     }
 
     openContextMenu(e) {
-        this.applet.display.contextMenu.openCategoryContextMenu(this.id, e, this.actor);
+        this.applet.display.contextMenu.openCategoryContextMenu(this.id, e, this.actor, this);
     }
 
     disable() {
+        this.removeFocusAndHover();
         this._setButtonStyleGreyed();
         this.disabled = true;
-        this.has_focus = false;
+        setAccessibleEnabled(this.actor, false);
     }
 
     enable() {
         this.setButtonStyleNormal();
         this.disabled = false;
+        setAccessibleEnabled(this.actor, true);
     }
 
     destroy() {
+        this.setFocused(false);
         this.signals.disconnectAllSignals();
         this.label.destroy();
         if (this.icon) {
@@ -263,14 +283,19 @@ class CategoryButton {
 
 /* Creates the categories box and array of CategoryButtons (this.buttons[]). Updates the categories and
  * populates the categoriesBox. */
-class CategoriesView {
+var CategoriesView = class CategoriesView {
     constructor(applet) {
         this.applet = applet;
         this.buttons = [];
 
-        this.categoriesBox = new St.BoxLayout({ style_class: 'menu-categories-box', vertical: true });
+        this.categoriesBox = new St.BoxLayout({
+            style_class: 'menu-categories-box',
+            vertical: true,
+            accessible_role: Atk.Role.LIST,
+            accessible_name: _('Categories')
+        });
         this.groupCategoriesWorkspacesWrapper =
-                                new St.BoxLayout({/*style: 'max-width: 185px;',*/ vertical: true });
+                                new St.BoxLayout({vertical: true});
         this.groupCategoriesWorkspacesWrapper.add(this.categoriesBox, { });
 
         this.groupCategoriesWorkspacesScrollBox =
@@ -398,8 +423,10 @@ class CategoriesView {
 
     updateCategoriesShouldHighlight() {
         this.applet.apps.getDirs().forEach(dir => {
-            let button = this.buttons.find(button => button.id === dir.dirId);
-            button.setHighlight(this.applet.apps.dirHasNewApp(dir.dirId));
+            const button = this.buttons.find(btn => btn.id === dir.dirId);
+            if (button) {
+                button.setHighlight(this.applet.apps.dirHasNewApp(dir.dirId));
+            }
         });
     }
 
@@ -425,12 +452,11 @@ class CategoriesView {
 
     setCategoryFocus(categoryId) {
         this.buttons.forEach(categoryButton => {
-            if (categoryButton.id === categoryId ||
-                categoryButton.id === 'emoji:' && categoryId.startsWith('emoji:')) {
-                categoryButton.has_focus = true;
-            } else {
-                categoryButton.has_focus = false;
-            }
+            const isMatch = categoryId !== null && (
+                categoryButton.id === categoryId ||
+                (categoryButton.id === 'emoji:' && categoryId.startsWith('emoji:'))
+            );
+            categoryButton.setFocused(isMatch);
         });
     }
 

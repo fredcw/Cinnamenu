@@ -37,7 +37,7 @@ function searchBrowserProfile(applet, currentSearchId, path, appInfo, pattern) {
     });
 }
 
-function searchBrowserHistory(applet, currentSearchId, pattern, callback) {
+var searchBrowserHistory = function(applet, currentSearchId, pattern, callback) {
     if (currentSearchId != applet.currentSearchId) {
         return;
     }

@@ -268,7 +268,7 @@ const readChromiumBookmarksFile = function(path, appInfo, thisAppletPath) {
 
 let bookmarks = null;
 
-const getWebBookmarksAsync = function(thisAppletPath) {
+var getWebBookmarksAsync = function(thisAppletPath) {
     return new Promise(function(resolve, reject) {
         if (bookmarks) {
             resolve(bookmarks);

@@ -13,7 +13,7 @@ if (Soup.MAJOR_VERSION == 2) {
 const GOOGLE = false;
 var message;
 
-function searchSuggestions(pattern, callback) {
+var searchSuggestions = function(pattern, callback) {
 
     function processResult(session, results) {
         try {

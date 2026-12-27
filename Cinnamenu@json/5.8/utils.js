@@ -3,35 +3,101 @@ const Gio = imports.gi.Gio;
 const Gettext = imports.gettext;
 const Mainloop = imports.mainloop;
 const St = imports.gi.St;
+const Atk = imports.gi.Atk;
 const Main = imports.ui.main;
 const Util = imports.misc.util;
 const Cinnamon = imports.gi.Cinnamon;
 const {addTween} = imports.ui.tweener;
 Gettext.bindtextdomain('Cinnamenu@json', GLib.get_user_data_dir() + '/locale');
 
-function _(str) {
+var _ = function(str) {
     let cinnamonTranslation = Gettext.gettext(str);
     if (cinnamonTranslation !== str) {
         return cinnamonTranslation;
     }
     return Gettext.dgettext('Cinnamenu@json', str);
+};
+
+var wordWrap = text => {
+    if (!text) {
+        return '';
 }
+    const matches = text.match(/.{1,80}(\s|$|-|=|\+|_|&|\\)|\S+?(\s|$|-|=|\+|_|&|\\)/g);
+    return matches ? matches.join('\n') : text;
+};
 
-const wordWrap = text => text.match( /.{1,80}(\s|$|-|=|\+|_|&|\\)|\S+?(\s|$|-|=|\+|_|&|\\)/g ).join('\n');
+var escapeMarkup = text => {
+    if (!text) {
+        return '';
+    }
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+};
 
-const graphemeBaseChars = s =>
-//decompose and remove discritics (blocks: Combining Diacritical Marks,
-//Combining Diacritical Marks Extended and Combining Diacritical Marks Supplement)
-            s.normalize('NFKD').replace(/[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF]/g, "");
+var graphemeBaseChars = s =>
+    //decompose and remove discritics (blocks: Combining Diacritical Marks,
+    //Combining Diacritical Marks Extended and Combining Diacritical Marks Supplement)
+    s.normalize('NFKD').replace(/[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF]/g, "");
 
 function escapeRegExp(str) {
     // from: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions
     return str.replace(/[-\/.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
 }
 
+//================ Accessibility helpers ====================
+
+var setAccessibleFocus = (actor, focused) => {
+    if (!actor) {
+        return;
+    }
+    if (focused) {
+        actor.add_accessible_state(Atk.StateType.FOCUSED);
+    } else {
+        actor.remove_accessible_state(Atk.StateType.FOCUSED);
+    }
+};
+
+var setAccessibleEnabled = (actor, enabled) => {
+    if (!actor) {
+        return;
+    }
+    if (enabled) {
+        actor.add_accessible_state(Atk.StateType.ENABLED);
+        actor.add_accessible_state(Atk.StateType.SENSITIVE);
+    } else {
+        actor.remove_accessible_state(Atk.StateType.ENABLED);
+        actor.remove_accessible_state(Atk.StateType.SENSITIVE);
+    }
+};
+
+var setAccessibleDescription = (actor, description) => {
+    if (!actor || !description) {
+        return;
+    }
+    const accessible = actor.get_accessible();
+    if (accessible) {
+        accessible.accessible_description = description;
+    }
+};
+
+var setAccessibleExpanded = (actor, expandable, expanded) => {
+    if (!actor) {
+        return;
+    }
+    if (expandable) {
+        actor.add_accessible_state(Atk.StateType.EXPANDABLE);
+    } else {
+        actor.remove_accessible_state(Atk.StateType.EXPANDABLE);
+    }
+    if (expanded) {
+        actor.add_accessible_state(Atk.StateType.EXPANDED);
+    } else {
+        actor.remove_accessible_state(Atk.StateType.EXPANDED);
+    }
+};
+
 //===========================================================
 
-const getThumbnail_gicon = (uri, mimeType, callback) => {
+var getThumbnail_gicon = (uri, mimeType, callback) => {
     //Note: this function doesn't check if thumbnail is up to date.
     const file = Gio.File.new_for_uri(uri);
 
@@ -41,24 +107,24 @@ const getThumbnail_gicon = (uri, mimeType, callback) => {
         try {
             const info = obj.query_info_finish(res);
             const fileSize = info.get_size();
-    //----Get thumbnail from cache
-    if (!(isImage && fileSize < 50000)) {//Don't bother with thumbnail cache if file is a
-                            //small image, quicker to just create icon from file itself and avoids
-                            //possible out of date cached thumbnail.
+            //----Get thumbnail from cache
+            if (!(isImage && fileSize < 50000)) {//Don't bother with thumbnail cache if file is a
+                                    //small image, quicker to just create icon from file itself and avoids
+                                    //possible out of date cached thumbnail.
                 const thumbnailPath = info.get_attribute_byte_string('thumbnail::path');
-        if (thumbnailPath && GLib.file_test(thumbnailPath, GLib.FileTest.EXISTS)) {
+                if (thumbnailPath && GLib.file_test(thumbnailPath, GLib.FileTest.EXISTS)) {
                     callback(new Gio.FileIcon({ file: Gio.file_new_for_path(thumbnailPath) }));
                     return;
-        }
-    }
+                }
+            }
 
-    //----No cached thumbnail available so make icon from image.
-    if (isImage && fileSize < 30000000) {//don't read image files > 30MB
+            //----No cached thumbnail available so make icon from image.
+            if (isImage && fileSize < 30000000) {//don't read image files > 30MB
                 callback(new Gio.FileIcon({ file: file }));
                 return;
-    }
+            }
 
-    //----No thumbnail
+            //----No thumbnail
             callback(null);
         } catch (e) {
             // Catch errors because it's possible for isFavoriteFile's to no longer exist.
@@ -70,7 +136,7 @@ const getThumbnail_gicon = (uri, mimeType, callback) => {
 //============================================================
 
 let onlyOneTooltip = null;
-const showTooltip = (actor, xpos, ypos, center_on_xpos, text) => {
+var showTooltip = (actor, xpos, ypos, center_on_xpos, text) => {
     if (onlyOneTooltip) {
         global.logWarning("Cinnamenu: Previous tooltip still exists...removing...");
         onlyOneTooltip.destroy();
@@ -79,7 +145,7 @@ const showTooltip = (actor, xpos, ypos, center_on_xpos, text) => {
     onlyOneTooltip = new NewTooltip (actor, xpos, ypos, center_on_xpos, text);
 };
 
-const hideTooltipIfVisible = () => {
+var hideTooltipIfVisible = () => {
     if (onlyOneTooltip) {
         onlyOneTooltip.destroy();
         onlyOneTooltip = null;
@@ -190,7 +256,7 @@ const searchStrPart = (q, str, noFuzzySearch, noSubStringSearch) => {
     return score;
 };
 
-const searchStr = (q, str, noFuzzySearch = false, noSubStringSearch = false) => {
+var searchStr = (q, str, noFuzzySearch = false, noSubStringSearch = false) => {
     const separatorIndex = q.indexOf(" ");
     if (separatorIndex < 1) {
         return searchStrPart(q, str, noFuzzySearch, noSubStringSearch);
@@ -205,7 +271,7 @@ const searchStr = (q, str, noFuzzySearch = false, noSubStringSearch = false) => 
 };
 
 var chromiumProfileDirs = null;
-const getChromiumProfileDirs = function() {
+var getChromiumProfileDirs = function() {
     if (chromiumProfileDirs) {
         return chromiumProfileDirs;
     }
@@ -255,6 +321,10 @@ const getChromiumProfileDirs = function() {
 };
 
 var scrollToButton = (button, enableAnimation) => {
+    if (!button || !button.actor) {
+        return false;
+    }
+
     let scrollBox = button.actor.get_parent();
     let i = 0;
     while (!(scrollBox instanceof St.ScrollView)) {
@@ -268,6 +338,9 @@ var scrollToButton = (button, enableAnimation) => {
 
     const adjustment = scrollBox.vscroll.adjustment;
     let [value, lower, upper, stepIncrement, pageIncrement, pageSize] = adjustment.get_values();
+    if (pageSize <= 0) {
+        return false;
+    }
 
     let offset = 0;
     const vfade = scrollBox.get_effect('fade');//this always seems to return null?
@@ -299,14 +372,15 @@ var scrollToButton = (button, enableAnimation) => {
     } else {
         adjustment.set_value(value);
     }
-}
+    return true;
+};
 
 function _launchPamac(pkgName) {
     Util.spawn(['pamac-manager', '--details=' + pkgName]);
 }
 
 // launch pamac-manager on app page
-function launchPamacForApp(app) {
+var launchPamacForApp = function(app) {
     if (app.get_is_flatpak()) {
         // pamac-manager doesn't open on page of flatpak apps even if flatpak
         // is enabled but let's launch it anyway so user can search for it.
@@ -338,7 +412,12 @@ function launchPamacForApp(app) {
 module.exports = {
     _,
     wordWrap,
+    escapeMarkup,
     graphemeBaseChars,
+    setAccessibleFocus,
+    setAccessibleEnabled,
+    setAccessibleDescription,
+    setAccessibleExpanded,
     getThumbnail_gicon,
     showTooltip,
     hideTooltipIfVisible,

@@ -1,6 +1,8 @@
 const St = imports.gi.St;
+const Atk = imports.gi.Atk;
 const {SignalManager} = imports.misc.signalManager;
 const {PopupMenuSection} = imports.ui.popupMenu;
+const {_} = require('./utils');
 const {ContextMenu} = require('./contextmenu');
 const {AppsView} = require('./appsview');
 const {CategoriesView} = require('./categoriesview');
@@ -8,7 +10,7 @@ const {Sidebar} = require('./sidebar');
 const ApplicationsViewMode = Object.freeze({LIST: 0, GRID: 1});
 const SidebarPlacement = Object.freeze({TOP: 0, BOTTOM: 1, LEFT: 2, RIGHT: 3});
 
-class Display {
+var Display = class Display {
     constructor (applet) {
         this.applet = applet;
         this.displaySignals = new SignalManager(null);
@@ -181,7 +183,7 @@ class Display {
 
     clearFocusedActors() {
         if (this.contextMenu.isOpen) {
-            this.contextMenu.close();
+            this.contextMenu.close(false);
         }
         this.appsView.leaveAppsViewFocusedActor();
         this.sidebar.leaveSidebarFocusedActor();
@@ -290,15 +292,26 @@ class Display {
 class SearchView {
     constructor(applet) {
         this.applet = applet;
+        this.signals = new SignalManager(null);
         this.searchInactiveIcon = new St.Icon({
             style_class: 'menu-search-entry-icon',
-            icon_name: 'edit-find'
+            icon_name: 'edit-find',
+            accessible_name: _('Search')
         });
         this.searchActiveIcon = new St.Icon({
             style_class: 'menu-search-entry-icon',
-            icon_name: 'edit-clear'
+            icon_name: 'edit-clear',
+            accessible_name: _('Clear')
         });
-        this.searchEntry = new St.Entry({ name: 'menu-search-entry', track_hover: true, can_focus: true});
+        this.searchEntry = new St.Entry({
+            name: 'menu-search-entry',
+            track_hover: true,
+            can_focus: true,
+            accessible_name: _("Search"),
+            accessible_role: Atk.Role.ENTRY
+        });
+        this.searchEntry.add_accessible_state(Atk.StateType.EDITABLE);
+
         this.searchEntryText = this.searchEntry.clutter_text;
         this.searchEntry.set_primary_icon(this.searchInactiveIcon);
         this.searchBox = new St.BoxLayout({ style_class: 'menu-search-box' });
@@ -307,13 +320,18 @@ class SearchView {
 
     showAndConnectSecondaryIcon() {
         this.searchEntry.set_secondary_icon(this.searchActiveIcon);
-        this.applet.signals.connect(this.searchEntry, 'secondary-icon-clicked', () => { //todo
-                                                        this.searchEntryText.set_text('');});
+        if (!this.signals.isConnected('secondary-icon-clicked', this.searchEntry)) {
+            this.signals.connect(this.searchEntry, 'secondary-icon-clicked', () => {
+                this.searchEntryText.set_text('');
+            });
+        }
     }
 
     hideAndDisconnectSecondaryIcon() {
         this.searchEntry.set_secondary_icon(null);
-        this.applet.signals.disconnect('secondary-icon-clicked', this.searchEntry);
+        if (this.signals.isConnected('secondary-icon-clicked', this.searchEntry)) {
+            this.signals.disconnect('secondary-icon-clicked', this.searchEntry);
+        }
     }
 
     tweakTheme() {
@@ -340,6 +358,7 @@ class SearchView {
     }
 
     destroy() {
+        this.signals.disconnectAllSignals();
         this.searchInactiveIcon.destroy();
         this.searchActiveIcon.destroy();
         this.searchEntry.destroy();

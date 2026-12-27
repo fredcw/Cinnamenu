@@ -12,6 +12,9 @@ const {DragMotionResult, makeDraggable} = imports.ui.dnd;
 const {
     _,
     wordWrap,
+    escapeMarkup,
+    setAccessibleFocus,
+    setAccessibleDescription,
     getThumbnail_gicon,
     showTooltip,
     hideTooltipIfVisible,
@@ -22,7 +25,6 @@ const DescriptionPlacement = Object.freeze({TOOLTIP: 0, UNDER: 1, NONE: 2});
 
 class SidebarButton {
     constructor(applet, icon, app, name, description, callback) {
-        //super({ hover: false, activate: false });
         this.applet = applet;
         this.signals = new SignalManager(null);
         this.app = app;
@@ -32,8 +34,12 @@ class SidebarButton {
         this.actor = new St.BoxLayout({
             style_class: 'menu-favorites-button',
             reactive: true,
-            accessible_role: Atk.Role.MENU_ITEM
+            accessible_name: this.name,
+            accessible_role: Atk.Role.PUSH_BUTTON
         });
+        if (this.applet.settings.descriptionPlacement !== DescriptionPlacement.NONE && this.description) {
+            setAccessibleDescription(this.actor, this.description);
+        }
 
         this.has_focus = false;
         if (icon) {
@@ -95,6 +101,14 @@ class SidebarButton {
         this.signals.connect(this.actor, 'button-release-event', this._handleButtonRelease.bind(this));
     }
 
+    setFocused(focused) {
+        if (this.has_focus === focused) {
+            return;
+        }
+        this.has_focus = focused;
+        setAccessibleFocus(this.actor, focused);
+    }
+
     _handleButtonRelease(actor, e) {
         if (this.applet.display.contextMenu.isOpen) {
             this.applet.display.contextMenu.close();
@@ -136,7 +150,7 @@ class SidebarButton {
 
     openContextMenu(e) {
         hideTooltipIfVisible();
-        this.applet.display.contextMenu.openAppContextMenu(this.app, e, this.actor);
+        this.applet.display.contextMenu.openAppContextMenu(this.app, e, this.actor, this);
     }
 
     handleEnter(actor, event) {
@@ -150,7 +164,7 @@ class SidebarButton {
             scrollToButton(this, this.applet.settings.enableAnimation);
         }
 
-        this.has_focus = true;
+        this.setFocused(true);
         this.actor.add_style_pseudo_class('hover');
 
         // show tooltip
@@ -160,11 +174,10 @@ class SidebarButton {
         let [x, y] = this.actor.get_transformed_position();
         x += this.actor.width + 2 * global.ui_scale;
         y += this.actor.height + 6 * global.ui_scale;
-        let text = `<span>${this.name}</span>`;
+        let text = `<span>${escapeMarkup(this.name)}</span>`;
         if (this.description) {
-            text += '\n<span size="small">' + wordWrap(this.description) + '</span>';
+            text += '\n<span size="small">' + escapeMarkup(wordWrap(this.description)) + '</span>';
         }
-        text = text.replace(/&/g, '&amp;');
         showTooltip(this.actor, x, y, false /*don't center tooltip on x*/, text);
         return Clutter.EVENT_STOP;
     }
@@ -173,13 +186,14 @@ class SidebarButton {
         if (this.applet.display.contextMenu.isOpen) {
             return true;
         }
-        this.has_focus = false;
+        this.setFocused(false);
         this.actor.remove_style_pseudo_class('hover');
         hideTooltipIfVisible();
         return true;
     }
 
     destroy() {
+        this.setFocused(false);
         this.signals.disconnectAllSignals();
 
         if (this.icon) {
@@ -196,7 +210,7 @@ class Separator { // creates a faint line (St.BoxLayout) used to separate items 
 
         const getThemeForegroundColor = () => {
             return this.applet.menu.actor.get_theme_node().get_foreground_color().to_string().substring(0, 7);
-        }
+        };
 
         let width = this.applet.settings.sidebarIconSize + 8;
         let height = 2;
@@ -215,7 +229,7 @@ class Separator { // creates a faint line (St.BoxLayout) used to separate items 
 }
 
 //Creates the sidebar. Creates SidebarButtons and populates the sidebar.
-class Sidebar {
+var Sidebar = class Sidebar {
     constructor (applet) {
         this.applet = applet;
         this.items = [];
@@ -231,7 +245,10 @@ class Sidebar {
         this.sidebarScrollBox.set_auto_scrolling(this.applet.settings.enableAutoScroll);
         this.sidebarScrollBox.set_mouse_scrolling(true);
         const style_class = this.applet.settings.useBoxStyle ? 'menu-favorites-box' : 'gridmenu-sidebar-box';
-        this.sidebarOuterBox = new St.BoxLayout({style_class: style_class});
+        this.sidebarOuterBox = new St.BoxLayout({
+            style_class: style_class,
+            accessible_name: _('Sidebar')
+        });
         this.sidebarOuterBox.add(this.sidebarScrollBox, { });
     }
 

@@ -577,6 +577,8 @@ class CinnamenuApplet extends TextIconApplet {
         this.display.appsView.clearAppsView(); // For quicker reopening of menu.
     }
 
+//--------Key navigation---------
+
     _getMenuFocusState() {
         const contextMenuButtons = this.display.contextMenu.contextMenuButtons;
         const appButtons = this.display.appsView.getActiveButtons();
@@ -925,6 +927,8 @@ class CinnamenuApplet extends TextIconApplet {
             return Clutter.EVENT_PROPAGATE;
         }
     }
+
+//--------------------------
 
     getNumberOfItemsToFitColumns(minimumItems) {
         //adjust number of items according to number of columns to make

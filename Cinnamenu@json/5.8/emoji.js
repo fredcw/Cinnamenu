@@ -4,7 +4,7 @@ const {_} = require('./utils');
 
 //Additional keywords are from emojilib (https://github.com/muan/emojilib) License: MIT
 
-const EMOJI = [
+var EMOJI = [
 [ null, _('Smileys & Emotion') ],
 [
 '😀',
@@ -6249,7 +6249,7 @@ const EMOJI = [
 ],[
 '🫟',
 'splatter',
-'drip holi ink liquid mess paint spill stain'
+'drip holi ink liquid mess paint spill stain splash'
 ],[
 '#️⃣',
 'keycap: #',
@@ -7684,7 +7684,7 @@ const EMOJI = [
 //this list is taken from https://unicode.org/emoji/charts/full-emoji-modifiers.html
 //Full Emoji Modifier Sequences, v15.1
 
-const MODED = [
+var MODED = [
 '👋🏻',
 '🤚🏻',
 '🖐🏻',
@@ -8011,7 +8011,7 @@ const MODED = [
 
 ];
 
-const EMOJI_CATEGORIES = [];
+var EMOJI_CATEGORIES = [];
 
 let i = 0;
 while (i < EMOJI.length) {
@@ -8036,7 +8036,7 @@ for (let i = 0; i < EMOJI_CATEGORIES.length; i++) {
 
 // MODED is the emojis with the skin tone modifier \u{1F3FB} included
 // create MODABLE[], the same emoji but with the skin tone modifiers removed.
-const MODABLE = [];
+var MODABLE = [];
 for (let i = 0; i < MODED.length; i++) {
     MODABLE[i] = MODED[i].replace(/\u{1F3FB}/ug, '');
 }
