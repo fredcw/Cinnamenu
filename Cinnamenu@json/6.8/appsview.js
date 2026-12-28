@@ -606,7 +606,6 @@ var AppsView = class AppsView {
         this.applicationsListBox.hide();//hide while populating for performance.
         //this.applicationsGridBox.hide();//gridBox is slower when hidden!
         this.clearAppsView();
-        this.applicationsScrollBox.vscroll.adjustment.set_value(0);//scroll to top
 
         if (headerText) {
             this.headerText.set_text(headerText);
@@ -773,6 +772,21 @@ var AppsView = class AppsView {
             }
         });
         return activeButtons;
+    }
+
+    getFocusedActor() {
+        return this.getActiveContainer().get_children().find(
+            child => child.has_style_class_name('menu-application-button-selected'));
+    }
+
+    focusActor(actor) {
+        const foundBtn = this.getActiveButtons().find(btn => btn.actor === actor);
+        if (foundBtn && !foundBtn.has_focus) {
+            this.applet.display.clearFocusedActors();
+            foundBtn.handleEnter();
+            return true;
+        }
+        return false;
     }
 
     clearAppsView() {

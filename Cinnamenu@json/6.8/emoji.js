@@ -134,7 +134,7 @@ var EMOJI = [
 ],[
 '🤭',
 'face with hand over mouth',
-'whoops shock sudden realization surprise face'
+'whoops shock sudden realization surprise laugh giggle'
 ],[
 '🫢',
 'face with open eyes and hand over mouth',
@@ -7986,7 +7986,7 @@ var EMOJI = [
 ['✂', 'black scissors', 'cut'],
 ['✎', 'lower right pencil', 'edit write'],
 ['⚠', 'warning sign', 'alert caution exclamation'],
-['⚡', 'high voltage sign', 'lightning bolt power'],
+['⚡︎', 'high voltage sign', 'lightning bolt power'],
 ['☀', 'black sun with rays', 'sunny bright light'],
 ['☁', 'cloud', 'weather'],
 ['☂', 'umbrella', 'rain weather'],
@@ -8015,7 +8015,65 @@ var EMOJI = [
 ['Δ', 'greek capital letter delta', 'change difference math'],
 ['Φ', 'greek capital letter phi', 'phi math'],
 ['Π', 'greek capital letter pi', 'product math'],
-['Λ', 'greek capital letter lambda', 'lambda math']
+['Λ', 'greek capital letter lambda', 'lambda math'],
+
+// Acute Accent (é, á, í, ó, ú)
+['é', 'e acute', 'accented e cafe resume fiancée naive cliche touché letter'],
+['É', 'E acute', 'accented capital E cafe resume letter'],
+['á', 'a acute', 'accented a spanish letter'],
+['Á', 'A acute', 'accented capital A letter'],
+['í', 'i acute', 'accented i spanish letter'],
+['Í', 'I acute', 'accented capital I letter'],
+['ó', 'o acute', 'accented o spanish letter'],
+['Ó', 'O acute', 'accented capital O letter'],
+['ú', 'u acute', 'accented u spanish letter'],
+['Ú', 'U acute', 'accented capital U letter'],
+
+// Grave Accent (è, à, ì, ò, ù)
+['è', 'e grave', 'accented e french creme letter'],
+['È', 'E grave', 'accented capital E letter'],
+['à', 'a grave', 'accented a french voila letter'],
+['À', 'A grave', 'accented capital A letter'],
+['ì', 'i grave', 'accented i italian letter'],
+['ò', 'o grave', 'accented o italian letter'],
+['ù', 'u grave', 'accented u french italian letter'],
+
+// Umlaut / Diaeresis (ä, ë, ï, ö, ü, ÿ)
+['ä', 'a umlaut', 'accented a diaeresis german letter'],
+['Ä', 'A umlaut', 'accented capital A diaeresis german letter'],
+['ë', 'e umlaut', 'accented e diaeresis noel chloe letter'],
+['ï', 'i umlaut', 'accented i diaeresis naive letter'],
+['ö', 'o umlaut', 'accented o diaeresis german letter'],
+['Ö', 'O umlaut', 'accented capital O diaeresis german letter'],
+['ü', 'u umlaut', 'accented u diaeresis german uber letter'],
+['Ü', 'U umlaut', 'accented capital U diaeresis german uber letter'],
+['ÿ', 'y umlaut', 'accented y diaeresis letter'],
+
+// Circumflex (â, ê, î, ô, û)
+['â', 'a circumflex', 'accented a french letter'],
+['ê', 'e circumflex', 'accented e french fete crepes letter'],
+['î', 'i circumflex', 'accented i french letter'],
+['ô', 'o circumflex', 'accented o french role letter'],
+['û', 'u circumflex', 'accented u french letter'],
+
+// Tilde (ñ, ã, õ)
+['ñ', 'n tilde', 'accented n enye spanish jalapeno pinata senor letter'],
+['Ñ', 'N tilde', 'accented capital N enye spanish letter'],
+['ã', 'a tilde', 'accented a portuguese sao letter'],
+['õ', 'o tilde', 'accented o portuguese letter'],
+
+// Cedilla, Ligatures & Nordic/German Specials
+['ç', 'c cedilla', 'accented c facade garcon french portuguese letter'],
+['Ç', 'C cedilla', 'accented capital C french portuguese letter'],
+['ß', 'sharp s', 'eszett german ss letter'],
+['æ', 'ae ligature', 'ash encyclopaedia latin danish norwegian letter'],
+['Æ', 'AE ligature', 'capital ash latin letter'],
+['œ', 'oe ligature', 'ethel french manoeuvre hors doeuvre letter'],
+['Œ', 'OE ligature', 'capital ethel french letter'],
+['ø', 'o stroke', 'slashed o nordic danish norwegian letter'],
+['Ø', 'O stroke', 'capital slashed o nordic letter'],
+['å', 'a ring', 'accented a nordic swedish norwegian danish letter'],
+['Å', 'A ring', 'accented capital A nordic letter']
 
 ];
 

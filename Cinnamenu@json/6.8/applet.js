@@ -58,32 +58,6 @@ CinnamenuApplet ──┼                     ├── class ContextMenu ──
 
 */
 
-function safeStringify(obj) {
-    const seen = new WeakSet();
-    return JSON.stringify(obj, (key, value) => {
-        if (typeof value === "function") {
-            return `[Function ${value.name ? value.name : ''}]`;
-        }
-        if (typeof value === "object" && value !== null) {
-            if (seen.has(value)) return "[Circular]"; // Mark circular references
-            seen.add(value);
-        }
-        return value;
-    }, 2);
-}
-
-function listKeys(obj) {
-    for (let key in obj) {
-        let type;
-        try {
-            type = typeof obj[key];
-        } catch (e) {
-            type = `[Error: ${e.message}]`;
-        }
-        global.log(key, type);
-    }
-}
-
 class CinnamenuApplet extends TextIconApplet {
     constructor(metadata, orientation, panel_height, instance_id) {
         super(orientation, panel_height, instance_id);
@@ -1159,6 +1133,7 @@ class CinnamenuApplet extends TextIconApplet {
         //======Begin search===========
         let previousResultsStr = "";
         let calculatorMode = false;
+        let currentlyFocusedActor = null;
         let applicationResults = [];
         let fileResults = [];
         let otherResults = [];
@@ -1235,6 +1210,9 @@ class CinnamenuApplet extends TextIconApplet {
             }
             previousResultsStr = resultsStr;
 
+            // Remember currently focus item and refocus it after updating the
+            // results so as not to break key navigation
+            currentlyFocusedActor = this.display.appsView.getFocusedActor()
 
             // Display results
             this.display.appsView.populate_init(calculatorResult);
@@ -1265,11 +1243,13 @@ class CinnamenuApplet extends TextIconApplet {
             }
             this.display.appsView.populate_finish();
 
-            //In case mouse is hovering a different item (thus selecting it) ensure first result
-            //is highlighted after drawing so that pressing return selects top result.
+            //Unless navigation has begun, focus first item so that pressing return selects top result.
             Meta.later_add(Meta.LaterType.IDLE, () => {
                 if (this.menu.isOpen && this.searchActive && thisSearchId === this.currentSearchId) {
+                    if(!(currentlyFocusedActor &&
+                        this.display.appsView.focusActor(currentlyFocusedActor))) {
                     this.display.appsView.focusFirstItem();
+                    }
                 }
             });
         };
@@ -1464,7 +1444,7 @@ class CinnamenuApplet extends TextIconApplet {
                     emojiResults.push({
                         name: emoji[EMOJI_NAME],
                         score: bestScore,
-                        description: _('Click to insert emoji'),
+                        description: _('Click to insert'),
                         isSearchResult: true,
                         deleteAfterUse: true,
                         emoji: emoji[EMOJI_CODE]
@@ -1991,7 +1971,7 @@ class CinnamenuApplet extends TextIconApplet {
         for (let i = rangeStart; i < rangeEnd; i++) {
             results.push({
                 name: EMOJI[i][EMOJI_NAME],
-                description: _('Click to insert emoji'),
+                description: _('Click to insert'),
                 isSearchResult: true,
                 deleteAfterUse: true,
                 emoji: EMOJI[i][EMOJI_CODE],

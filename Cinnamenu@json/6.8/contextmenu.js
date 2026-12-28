@@ -20,33 +20,6 @@ const {
 } = thisExtension.imports['./utils'];
 const {MODABLE, MODED} = thisExtension.imports['./emoji'];
 
-
-function safeStringify(obj) {
-    const seen = new WeakSet();
-    return JSON.stringify(obj, (key, value) => {
-        if (typeof value === "function") {
-            return `[Function ${value.name ? value.name : ''}]`;
-        }
-        if (typeof value === "object" && value !== null) {
-            if (seen.has(value)) return "[Circular]"; // Mark circular references
-            seen.add(value);
-        }
-        return value;
-    }, 2);
-}
-
-function listKeys(obj) {
-    for (let key in obj) {
-        let type;
-        try {
-            type = typeof obj[key];
-        } catch (e) {
-            type = `[Error: ${e.message}]`;
-        }
-        global.log(key, type);
-    }
-}
-
 class ContextMenuItem extends PopupBaseMenuItem {
     constructor(applet, label, iconName, action, insensitive = false) {
         super({focusOnHover: false});
