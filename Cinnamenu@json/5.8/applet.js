@@ -129,8 +129,8 @@ class CinnamenuApplet extends TextIconApplet {
             if (this.display) { // Check if display is initialised.
                 this.display.sidebar.populate();
                 this.display.updateMenuSize();
-                if (this.currentCategory === 'favorite_apps' && !this.searchActive) {
-                    this.setActiveCategory(this.currentCategory, this.menu.isOpen ? 'category' : 'none');
+                if (this.currentCategory === 'favorite_apps' && !this.searchActive && this.menu.isOpen) {
+                    this.setActiveCategory(this.currentCategory, {focusTarget: 'category'});
                 }
             }
         });
@@ -162,7 +162,11 @@ class CinnamenuApplet extends TextIconApplet {
             if (this.settings.activateOnHover) {
                 this.signals.connect(this.actor, 'enter-event', () => {
                     if (!this.menu.isOpen && !this.openMenuTimeoutId) {
-                        this.openMenuTimeoutId = Mainloop.timeout_add(this.settings.hoverDelayMs, () => openMenu());
+                        this.openMenuTimeoutId = Mainloop.timeout_add(this.settings.hoverDelayMs, () => {
+                            openMenu();
+                            this.openMenuTimeoutId = null;
+                            return GLib.SOURCE_REMOVE;
+                        });
                     }
                 });
                 this.signals.connect(this.actor, 'leave-event', () => {
@@ -462,7 +466,7 @@ class CinnamenuApplet extends TextIconApplet {
         if (this.menu.isOpen) {
             this.display.updateMenuSize();
             if (this.currentCategory === 'favorite_files') {
-                this.setActiveCategory(this.currentCategory);
+                this.setActiveCategory(this.currentCategory, {focusTarget: 'category'});
             }
         }
     }
@@ -540,7 +544,7 @@ class CinnamenuApplet extends TextIconApplet {
 
         // By default, current active category button receives focus; if categories are hidden,
         // give focus to the first app item.
-        this.setActiveCategory(openOnCategory, this.settings.showCategories ? 'category' : 'apps');
+        this.setActiveCategory(openOnCategory, {focusTarget: this.settings.showCategories ? 'category' : 'apps'});
     }
 
     _onMenuClosed() {
@@ -550,357 +554,6 @@ class CinnamenuApplet extends TextIconApplet {
         }
         this.display.clearFocusedActors();
         this.display.appsView.clearAppsView(); // For quicker reopening of menu.
-    }
-
-//--------Key navigation---------
-
-    _getMenuFocusState() {
-        const contextMenuButtons = this.display.contextMenu.contextMenuButtons;
-        const appButtons = this.display.appsView.getActiveButtons();
-        const sidebarButtons = this.display.sidebar.getButtons();
-        const categoryButtons = this.display.categoriesView.buttons;
-
-        const focusedContextMenuItemIndex = this.display.contextMenu.getCurrentlyFocusedMenuItem();
-        const focusedAppItemIndex = appButtons.findIndex(button => button.has_focus);
-        const focusedSidebarItemIndex = sidebarButtons.findIndex(button => button.has_focus);
-        // When "activate categories on click" is set, currentlyActiveCategoryIndex and
-        //focusedCategoryIndex may not be the same.
-        const focusedCategoryIndex = categoryButtons.findIndex(button => button.has_focus);
-
-        let currentlyActiveCategoryIndex = categoryButtons.findIndex(button =>
-                                                this.currentCategory === button.id ||
-                                                (button.id === 'emoji:' && this.currentCategory.startsWith('emoji:')));
-        if (currentlyActiveCategoryIndex < 0) {
-            currentlyActiveCategoryIndex = 0;
-        }
-
-        return {
-            contextMenuButtons,
-            appButtons,
-            sidebarButtons,
-            categoryButtons,
-            focusedContextMenuItemIndex,
-            focusedAppItemIndex,
-            focusedSidebarItemIndex,
-            focusedCategoryIndex,
-            currentlyActiveCategoryIndex,
-            focusedContextMenuItemExists: focusedContextMenuItemIndex > -1,
-            focusedAppItemExists: focusedAppItemIndex > -1,
-            focusedSidebarItemExists: focusedSidebarItemIndex > -1,
-            focusedCategoryExists: focusedCategoryIndex > -1
-        };
-    }
-
-    _leaveCurrentlyFocusedItem(state) {
-        if (state.focusedContextMenuItemExists) {
-            state.contextMenuButtons[state.focusedContextMenuItemIndex].handleLeave();
-        } else if (state.focusedAppItemExists) {
-            state.appButtons[state.focusedAppItemIndex].handleLeave();
-        } else if (state.focusedSidebarItemExists) {
-            state.sidebarButtons[state.focusedSidebarItemIndex].handleLeave();
-        } else if (state.focusedCategoryExists) {
-            state.categoryButtons[state.focusedCategoryIndex].removeFocusAndHover();
-            }
-        }
-
-    _focusFirstAvailableAppOrPane(state) {
-        if (state.appButtons.length > 0) {
-            state.appButtons[0].handleEnter();
-        } else if (this.settings.showSidebar && state.sidebarButtons.length > 0) {
-            state.sidebarButtons[0].handleEnter();
-        } else if (!this.searchActive && this.settings.showCategories && state.categoryButtons.length > 0) {
-            state.categoryButtons[state.currentlyActiveCategoryIndex].handleEnter();
-            }
-        }
-
-    _navigateTab(state, direction, applyRtlSwap = true) {
-        let dir = direction;
-        if (applyRtlSwap && St.Widget.get_default_direction() === St.TextDirection.RTL) {
-            dir = (dir === 'right') ? 'left' : 'right';
-        }
-
-        if (this.display.contextMenu.isOpen) {
-            if (state.focusedContextMenuItemExists) {
-                state.contextMenuButtons[state.focusedContextMenuItemIndex].handleEnter();
-            }
-            return;
-        }
-
-        const canShowCategories = !this.searchActive && this.settings.showCategories && state.categoryButtons.length > 0;
-        const canShowSidebar = this.settings.showSidebar && state.sidebarButtons.length > 0;
-
-        if (dir === 'right') {
-            if (canShowCategories &&
-                (state.focusedSidebarItemExists || (state.focusedAppItemExists && !this.settings.showSidebar))) {
-                state.categoryButtons[state.currentlyActiveCategoryIndex].handleEnter();
-            } else if (state.focusedAppItemExists && canShowSidebar) {
-                state.sidebarButtons[0].handleEnter();
-            } else {
-                this._focusFirstAvailableAppOrPane(state);
-            }
-        } else { // 'left'
-            if (state.focusedAppItemExists && canShowCategories) {
-                state.categoryButtons[state.currentlyActiveCategoryIndex].handleEnter();
-            } else if (canShowSidebar && (state.focusedCategoryExists ||
-                    (state.focusedAppItemExists && (this.searchActive || !this.settings.showCategories)))) {
-                state.sidebarButtons[0].handleEnter();
-            } else {
-                this._focusFirstAvailableAppOrPane(state);
-            }
-        }
-    }
-
-    _navigateHorizontal(state, direction) {
-        if (this.display.contextMenu.isOpen) {
-            if (state.focusedContextMenuItemExists) {
-                state.contextMenuButtons[state.focusedContextMenuItemIndex].handleEnter();
-            }
-            return;
-        }
-
-        const tabDir = direction > 0 ? 'right' : 'left';
-        if (state.focusedSidebarItemExists) {
-            if (this.settings.sidebarPlacement === SidebarPlacement.LEFT ||
-                this.settings.sidebarPlacement === SidebarPlacement.RIGHT) {
-            this._navigateTab(state, tabDir);
-        } else if (state.sidebarButtons.length > 0) {
-            const count = state.sidebarButtons.length;
-            const next = (state.focusedSidebarItemIndex + direction + count) % count;
-            state.sidebarButtons[next].handleEnter();
-            }
-        } else if (state.focusedCategoryExists) {
-            this._navigateTab(state, tabDir);
-        } else {
-            const focusedItem = state.focusedAppItemExists ? state.appButtons[state.focusedAppItemIndex] : null;
-            if (this.settings.applicationsViewMode === ApplicationsViewMode.LIST ||
-                (focusedItem && focusedItem.isSubheading)) {
-                this._navigateTab(state, tabDir);
-            } else if (state.appButtons.length > 0) {
-                const count = state.appButtons.length;
-                const next = state.focusedAppItemExists
-                    ? (state.focusedAppItemIndex + direction + count) % count
-                    : 0;
-                state.appButtons[next].handleEnter();
-            }
-        }
-    }
-
-    _navigateContextMenu(contextMenuButtons, currentIndex, direction) {
-        const count = contextMenuButtons.length;
-        if (count === 0) {
-            return;
-        }
-
-        let nextIndex;
-        if (currentIndex < 0) {
-            nextIndex = direction > 0 ? 0 : count - 1;
-        } else {
-            nextIndex = (currentIndex + direction + count) % count;
-        }
-
-        for (let i = 0; i < count; i++) {
-            const candidate = contextMenuButtons[nextIndex];
-            if (candidate && candidate.action !== null) {
-                candidate.handleEnter();
-                return;
-            }
-            nextIndex = (nextIndex + direction + count) % count;
-        }
-    }
-
-    _navigateVertical(state, direction) {
-        if (this.display.contextMenu.isOpen) {
-            this._navigateContextMenu(state.contextMenuButtons, state.focusedContextMenuItemIndex, direction);
-            return;
-        }
-
-        if (state.focusedAppItemExists) {
-            const count = state.appButtons.length;
-            const currentIdx = state.focusedAppItemIndex;
-            const currentBtn = state.appButtons[currentIdx];
-
-            if (this.settings.applicationsViewMode === ApplicationsViewMode.LIST || currentBtn.isSubheading) {
-                const next = (currentIdx + direction + count) % count;
-                state.appButtons[next].handleEnter();
-            } else if (direction > 0) { // grid view down
-                if (state.appButtons[currentIdx + 1]) {
-                    const column = currentBtn.actor.layout_column;
-                    let next = currentIdx + 1;
-                    while (!state.appButtons[next].isSubheading &&
-                           state.appButtons[next].actor.layout_column !== column &&
-                           state.appButtons[next + 1]) {
-                        next++;
-                    }
-                    state.appButtons[next].handleEnter();
-                } else {
-                    currentBtn.handleEnter();
-                }
-            } else { // grid view up
-                if (currentIdx > 0) {
-                    const column = currentBtn.actor.layout_column;
-                    let previous = currentIdx - 1;
-                    while (!state.appButtons[previous].isSubheading &&
-                           state.appButtons[previous].actor.layout_column !== column &&
-                           previous > 0) {
-                        previous--;
-                    }
-                    state.appButtons[previous].handleEnter();
-                } else {
-                    state.appButtons[0].handleEnter();
-                }
-            }
-        } else if (state.focusedSidebarItemExists) {
-            if (this.settings.sidebarPlacement === SidebarPlacement.TOP) {
-                this._navigateTab(state, direction > 0 ? 'right' : 'left');
-            } else if (this.settings.sidebarPlacement === SidebarPlacement.BOTTOM) {
-                this._navigateTab(state, direction > 0 ? 'left' : 'right');
-            } else if (state.sidebarButtons.length > 0) {
-                const count = state.sidebarButtons.length;
-                const next = (state.focusedSidebarItemIndex + direction + count) % count;
-                state.sidebarButtons[next].handleEnter();
-            }
-        } else if (state.focusedCategoryExists) {
-            const count = state.categoryButtons.length;
-            const next = (state.focusedCategoryIndex + direction + count) % count;
-            state.categoryButtons[next].handleEnter();
-        } else {
-            this._focusFirstAvailableAppOrPane(state);
-        }
-    }
-
-    _onMenuKeyPress(actor, event) {
-        if (this.resizer.resizingInProgress) {
-            return Clutter.EVENT_STOP;
-        }
-
-        const symbol = event.get_key_symbol();
-        const keyCode = event.get_key_code();
-        const modifierState = Cinnamon.get_event_state(event);
-
-        const ctrlKey = modifierState === 4;
-        const shiftKey = modifierState === 1;
-        const altKey = modifierState === 8;
-        //const altgrKey = modifierState === 128;
-        const noModifiers = modifierState === 0;
-
-        //Because Clutter.EVENT_PROPAGATE is returned on KEY_Left and KEY_Right, ignore duplicate
-        //event emitted by ibus. https://github.com/linuxmint/cinnamon-spices-applets/issues/3294
-        if (!this.lastKeyEventTime) this.lastKeyEventTime = 0;
-        const now = Date.now();
-        if ((symbol === Clutter.KEY_Left || symbol === Clutter.KEY_KP_Left
-                    || symbol === Clutter.KEY_Right || symbol === Clutter.KEY_KP_Right)
-                    && noModifiers && (now - this.lastKeyEventTime) <= 80) {
-            return Clutter.EVENT_PROPAGATE;
-        }
-        this.lastKeyEventTime = now;
-
-        const state = this._getMenuFocusState();
-
-        switch (true) {
-        case (symbol === Clutter.KEY_KP_Enter || symbol === Clutter.KP_Enter ||
-                                            symbol === Clutter.KEY_Return) && ctrlKey:
-        case symbol === Clutter.KEY_Menu && noModifiers:
-            if (this.display.contextMenu.isOpen) {
-                this.display.contextMenu.close();
-            } else if (state.focusedAppItemExists && state.appButtons[state.focusedAppItemIndex].openContextMenu) {
-                state.appButtons[state.focusedAppItemIndex].openContextMenu();
-            } else if (state.focusedSidebarItemExists) {
-                state.sidebarButtons[state.focusedSidebarItemIndex].openContextMenu();
-            } else if (state.focusedCategoryExists) {
-                state.categoryButtons[state.focusedCategoryIndex].openContextMenu();
-            }
-            return Clutter.EVENT_STOP;
-        case (symbol === Clutter.KP_Enter || symbol === Clutter.KEY_KP_Enter ||
-                                        symbol === Clutter.KEY_Return) && noModifiers:
-            if (this.display.contextMenu.isOpen) {
-                if (state.focusedContextMenuItemExists) {
-                    state.contextMenuButtons[state.focusedContextMenuItemIndex].activate();
-                }
-            } else if (state.focusedAppItemExists) {
-                state.appButtons[state.focusedAppItemIndex].activate();
-            } else if (state.focusedSidebarItemExists) {
-                state.sidebarButtons[state.focusedSidebarItemIndex].activate();
-            } else if (state.focusedCategoryExists) {
-                state.categoryButtons[state.focusedCategoryIndex].selectCategory();
-            }
-            return Clutter.EVENT_STOP;
-        case (symbol === Clutter.unicode_to_keysym("d".charCodeAt(0)) || keyCode === 40 ) && ctrlKey:
-            if (state.focusedAppItemExists && state.appButtons[state.focusedAppItemIndex].app?.isApplication) {
-                const desktop_file_path = state.appButtons[state.focusedAppItemIndex].app.desktop_file_path;
-                Util.spawn(['xdg-open', desktop_file_path]);
-                this.menu.close();
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        case (symbol === Clutter.KEY_KP_Enter || symbol === Clutter.KP_Enter ||
-                    symbol === Clutter.KEY_Return) && shiftKey &&
-                    GLib.getenv("XDG_SESSION_TYPE")?.toLowerCase() !== "wayland":
-            if (state.focusedAppItemExists && state.appButtons[state.focusedAppItemIndex].app?.isApplication) {
-                state.appButtons[state.focusedAppItemIndex].activateAsRoot();
-                this.menu.close();
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        case (symbol === Clutter.KEY_Up || symbol === Clutter.KEY_KP_Up) && noModifiers:
-            this._leaveCurrentlyFocusedItem(state);
-            this._navigateVertical(state, -1);
-            return Clutter.EVENT_STOP;
-        case (symbol === Clutter.KEY_Down || symbol === Clutter.KEY_KP_Down) && noModifiers:
-            this._leaveCurrentlyFocusedItem(state);
-            this._navigateVertical(state, 1);
-            return Clutter.EVENT_STOP;
-        case (symbol === Clutter.KEY_Right || symbol === Clutter.KEY_KP_Right) && noModifiers:
-            this._leaveCurrentlyFocusedItem(state);
-            this._navigateHorizontal(state, 1);
-            return Clutter.EVENT_PROPAGATE; // so that left/right can also be used to navigate search entry
-        case (symbol === Clutter.KEY_Left || symbol === Clutter.KEY_KP_Left) && noModifiers:
-            this._leaveCurrentlyFocusedItem(state);
-            this._navigateHorizontal(state, -1);
-            return Clutter.EVENT_PROPAGATE; // so that left/right can also be used to navigate search entry
-        case (symbol === Clutter.Tab || symbol === Clutter.KEY_Tab) && noModifiers:
-            this._leaveCurrentlyFocusedItem(state);
-            // In RTL, tabLeft() and tabRight() are already swapped inside _navigateTab when applyRtlSwap=true,
-            // so pass applyRtlSwap=false here to keep Tab advancing forward logically.
-            this._navigateTab(state, 'right', false);
-            return Clutter.EVENT_STOP;
-        case (symbol === Clutter.KEY_ISO_Left_Tab || symbol === Clutter.ISO_Left_Tab ||
-                            (symbol === Clutter.Tab || symbol === Clutter.KEY_Tab) && shiftKey):
-            this._leaveCurrentlyFocusedItem(state);
-            this._navigateTab(state, 'left', false);
-            return Clutter.EVENT_STOP;
-        case symbol === Clutter.Tab && altKey:
-            this.menu.close(); // Close menu as alt-tab is used for app-switcher in cinnamon
-            return Clutter.EVENT_STOP;
-        case (symbol === Clutter.Escape || symbol === Clutter.KEY_Escape) && noModifiers:
-            if (this.display.contextMenu.isOpen) {
-                this.display.contextMenu.close();
-            } else {
-                this.menu.close();
-            }
-            return Clutter.EVENT_STOP;
-        case symbol === Clutter.KEY_Page_Up && noModifiers:
-            this._leaveCurrentlyFocusedItem(state);
-            if (state.focusedAppItemExists && state.appButtons.length > 0) {
-                state.appButtons[0].handleEnter();
-            } else if (state.focusedSidebarItemExists && state.sidebarButtons.length > 0) {
-                state.sidebarButtons[0].handleEnter();
-            } else if (state.categoryButtons.length > 0) {
-                state.categoryButtons[0].handleEnter();
-            }
-            return Clutter.EVENT_STOP;
-        case symbol === Clutter.KEY_Page_Down && noModifiers:
-            this._leaveCurrentlyFocusedItem(state);
-            if (state.focusedAppItemExists && state.appButtons.length > 0) {
-                state.appButtons[state.appButtons.length - 1].handleEnter();
-            } else if (state.focusedSidebarItemExists && state.sidebarButtons.length > 0) {
-                state.sidebarButtons[state.sidebarButtons.length - 1].handleEnter();
-            } else if (state.categoryButtons.length > 0) {
-                state.categoryButtons[state.categoryButtons.length - 1].handleEnter();
-            }
-            return Clutter.EVENT_STOP;
-        default:
-            return Clutter.EVENT_PROPAGATE;
-        }
     }
 
 //--------------------------
@@ -915,7 +568,7 @@ class CinnamenuApplet extends TextIconApplet {
         return Math.ceil(minimumItems / columns) * columns;
     }
 
-    setActiveCategory(categoryId, focusTarget = 'category', focusHint = null) {
+    setActiveCategory(categoryId, {focusTarget = 'apps', focusHint = null} = {}) {
         // categoryId is one of 4 things: a special category (one of 'places', 'recents',
         // 'favorite_files' or 'favorite_apps'), an application category id, an emoji category
         // (must be either 'emoji:' (no particular emoji category open) or begin with 'emoji:')
@@ -1064,7 +717,7 @@ class CinnamenuApplet extends TextIconApplet {
                 return;
             }
             this._endSearchMode();
-            this.setActiveCategory(this.currentCategory, this.settings.showCategories ? 'category' : 'apps');
+            this.setActiveCategory(this.currentCategory, {focusTarget: this.settings.showCategories ? 'category' : 'apps'});
             return;
         }
 
@@ -1134,6 +787,7 @@ class CinnamenuApplet extends TextIconApplet {
         //======Begin search===========
         let previousResultsStr = "";
         let calculatorMode = false;
+        let currentlyFocusedButton = null;
         let applicationResults = [];
         let fileResults = [];
         let otherResults = [];
@@ -1196,6 +850,7 @@ class CinnamenuApplet extends TextIconApplet {
             // Limit fileResults to 10
             fileResults.length = Math.min(fileResults.length, this.getNumberOfItemsToFitColumns(10));
 
+            // Make a results string for comparison so we don't update results if nothing has changed.
             let resultsStr = "";
             applicationResults.forEach(result => resultsStr += result.name);
             fileResults.forEach(result => resultsStr += result.name);
@@ -1210,6 +865,7 @@ class CinnamenuApplet extends TextIconApplet {
             }
             previousResultsStr = resultsStr;
 
+            currentlyFocusedButton = this.display.appsView.getFocusedButton()
 
             // Display results
             this.display.appsView.populate_init(calculatorResult);
@@ -1240,11 +896,10 @@ class CinnamenuApplet extends TextIconApplet {
             }
             this.display.appsView.populate_finish();
 
-            //In case mouse is hovering a different item (thus selecting it) ensure first result
-            //is highlighted after drawing so that pressing return selects top result.
+            // Refocus item already navigated to, or focus first item so that pressing return selects top result.
             Meta.later_add(Meta.LaterType.IDLE, () => {
                 if (this.menu.isOpen && this.searchActive && thisSearchId === this.currentSearchId) {
-                    this.display.appsView.focusFirstItem();
+                    this.display.appsView.focusItemOrFirstItem(currentlyFocusedButton);
                 }
             });
         };
@@ -1454,144 +1109,21 @@ class CinnamenuApplet extends TextIconApplet {
         }
 
         //----home folder search--------
-        Meta.later_add(Meta.LaterType.IDLE, () => {
-            if (!(pattern.length > 1 && this.settings.searchHomeFolder && !PREFIX_USED ||
+        if ((pattern.length > 1 && this.settings.searchHomeFolder && !PREFIX_USED ||
                                                 FILE_PREFIX && pattern.length >= 3)) {
-                return;
-            }
-            if (!this.searchActive || thisSearchId !== this.currentSearchId) {
-                return;
-            }
-
+            if (!this.searchActive || thisSearchId !== this.currentSearchId) return;
             let fpattern = pattern;
             if (FILE_PREFIX) {
                 fpattern = pattern.substring(2);
             }
-            // Call function searchNextDir() consecutively and asynchronously on each folder to be searched so
-            // that search can be interupted at any time. Starting with home folder, all folders to be
-            // searched are added to foldersToDo[]. Searching is cancelled when the search string has
-            // changed (thisSearchId !== this.currentSearchId).
-
-            let updateInterval = 100; // Update the results after the first 100ms even if search hasn't finished
-            const MAX_FOLDERS_TO_SEARCH = 50000;
-            const FOLLOW_SYMLINKS = false;
-            const FILE_SEARCH_DEBUG = false;
-            const results = [];
-            const foldersToDo = [];
-            foldersToDo.push(this.settings.searchStartFolder); // Start search in (default value) home directory
-            let foldersSearched = 0;
-            let lastUpdateTime = Date.now();
-            const total_timer = Date.now();
-
-            const searchNextDir = (thisSearchId) => {
-                const folder = foldersToDo.pop();
-
-                const dir = Gio.file_new_for_path(folder);
-                let enumerator;
-                let timer = Date.now();
-                if (FILE_SEARCH_DEBUG) {
-                    log("searching: " + folder);
-                }
-
-                dir.enumerate_children_async('standard::name,standard::type,standard::is-symlink',
-                            Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, null, (source, result) => {
-                    try {
-                        enumerator = source.enumerate_children_finish(result);
-                    } catch(e) {
-                        global.logWarning('Cinnamenu file search:' + e.message);
-                    }
-                    if (!this.searchActive || thisSearchId !== this.currentSearchId) {
-                        if (enumerator) {
-                            enumerator.close(null);
-                        }
-                        return;
-                    }
-
-                    //find matching files and folders in directory
-                    if (enumerator) {
-                        enumerator.next_files_async(1000, GLib.PRIORITY_DEFAULT, null, (source, result) => {
-                            let fileInfos;
-                            try {
-                                fileInfos = source.next_files_finish(result);
-                            } catch(e) {
-                                global.logWarning('Cinnamenu file search:' + e.message);
-                            }
-                            if (!this.searchActive || thisSearchId !== this.currentSearchId) return;
-                            if (fileInfos) {
-                                fileInfos.forEach((fileInfo) => {
-                                    const filename = fileInfo.get_name();
-                                    if (filename.startsWith(".")) {
-                                        return; // skip hidden files
-                                    }
-                                    const isDirectory = fileInfo.get_file_type() === Gio.FileType.DIRECTORY;
-                                    const filePath = folder + (folder === '/' ? '' : '/') + filename;
-                                    let matchScore = searchStr(fpattern, filename, true, true);
-                                    if (matchScore > 1) { //any word boundary match
-                                        const file = Gio.file_new_for_path(filePath);
-                                        const extraFileInfo = file.query_info('standard::icon,standard::content-type',
-                                                                            Gio.FileQueryInfoFlags.NONE, null);
-                                        matchScore -= 0.01;
-                                        //if file then treat as isFolderviewFile and if directory then treat as isPlace
-                                        const foundFile = {
-                                            name: filename,
-                                            score: matchScore * (fpattern.length > 2 ? 1 : 0.9),
-                                            gicon: extraFileInfo.get_icon(),
-                                            uri: file.get_uri(),
-                                            mimeType: extraFileInfo.get_content_type(),
-                                            description: filePath,
-                                            isPlace: isDirectory,
-                                            isDirectory: isDirectory,
-                                            isFolderviewFile: !isDirectory,
-                                            deleteAfterUse: true
-                                        };
-                                        if (isDirectory) {
-                                            const defaultInfo =
-                                                        Gio.AppInfo.get_default_for_type('inode/directory', false);
-                                            if (defaultInfo) {
-                                                foundFile.activate = () => { defaultInfo.launch([file], null); };
-                                            }
-                                        }
-                                        results.push(foundFile);
-                                    }
-
-                                    // Add subdirectories to foldersToDo[]
-                                    if (isDirectory && (!fileInfo.get_is_symlink() || FOLLOW_SYMLINKS) &&
-                                                                foldersSearched < MAX_FOLDERS_TO_SEARCH) {
-                                        foldersToDo.push(filePath);
-                                    }
-                                }); // end forEach
-                            } // end if
-
-                            if (FILE_SEARCH_DEBUG) {
-                                log("todo: " + foldersToDo.length + " done: " + foldersSearched + " time: " + (Date.now() - timer) + " : total " + (Date.now() - total_timer));
-                            }
-                            // Update display of results at intervals or when search completed.
-                            if (foldersToDo.length === 0 || Date.now() - lastUpdateTime > updateInterval) {
-                                if (results.length > 0 && this.searchActive &&
-                                                                        thisSearchId === this.currentSearchId) {
-                                    fileResults = fileResults.concat(results);
-                                    showResults();
-                                    results.length = 0;
-                                }
-                                lastUpdateTime = Date.now();
-                                updateInterval *= 2; // Progressively longer update intervals.
-                            }
-
-                            // Continue search if not completed.
-                            if (foldersToDo.length > 0) {
-                                foldersSearched++;
-                                Meta.later_add(Meta.LaterType.IDLE, () => { searchNextDir(thisSearchId); });
-                            }
-                            if (enumerator) {
-                                enumerator.close(null);
-                            }
-                        }); // end of next_files_async
-                    } // end if
-                }); // end of enumerate_children_async
-            }; // end searchNextDir()
-
-            searchNextDir(this.currentSearchId);
-        });
+            Meta.later_add(Meta.LaterType.IDLE, () => {
+                this.searchHomeFolder(fpattern, thisSearchId, (batch) => {
+                    if (!this.searchActive || thisSearchId !== this.currentSearchId) return;
+                    fileResults.push(...batch);
+                    showResults();
+                });
+            });
+        }
 
         ///----search providers--------
         Meta.later_add(Meta.LaterType.IDLE, () => {
@@ -1632,6 +1164,134 @@ class CinnamenuApplet extends TextIconApplet {
 
         showResults();
         return;
+    }
+
+    searchHomeFolder(fpattern, thisSearchId, returnBatch) {
+        // Call function searchNextDir() consecutively and asynchronously on each folder to be searched so
+        // that search can be interupted at any time. Starting with home folder, all folders to be
+        // searched are added to foldersToDo[]. Searching is cancelled when the search string has
+        // changed (thisSearchId !== this.currentSearchId).
+
+        let updateInterval = 100; // Update the results after the first 100ms even if search hasn't finished
+        const MAX_FOLDERS_TO_SEARCH = 50000;
+        const FOLLOW_SYMLINKS = false;
+        const FILE_SEARCH_DEBUG = false;
+        const results = [];
+        const foldersToDo = [this.settings.searchStartFolder]; // Start search in (default value) home directory
+        let foldersHead = 0;
+        let lastUpdateTime = Date.now();
+        const total_timer = Date.now();
+        const defaultInfo = Gio.AppInfo.get_default_for_type('inode/directory', false);
+
+        const processFileInfo = (folder, fileInfo) => {
+            const filename = fileInfo.get_name();
+            if (filename.startsWith('.')) {
+                return;
+            }
+
+            const isDirectory = fileInfo.get_file_type() === Gio.FileType.DIRECTORY;
+            const filePath = folder + (folder === '/' ? '' : '/') + filename;
+            let matchScore = searchStr(fpattern, filename, true, true);
+
+            if (matchScore > 1) {
+                const file = Gio.file_new_for_path(filePath);
+                matchScore -= 0.01;
+                const foundFile = {
+                    name: filename,
+                    score: matchScore * (fpattern.length > 2 ? 1 : 0.9),
+                    gicon: fileInfo.get_icon(),
+                    uri: file.get_uri(),
+                    mimeType: fileInfo.get_content_type(),
+                    description: filePath,
+                    isPlace: isDirectory,
+                    isDirectory,
+                    isFolderviewFile: !isDirectory,
+                    deleteAfterUse: true,
+                };
+                if (isDirectory && defaultInfo) {
+                    foundFile.activate = () => { defaultInfo.launch([file], null); };
+                }
+                results.push(foundFile);
+            }
+
+            if (isDirectory && (!fileInfo.get_is_symlink() || FOLLOW_SYMLINKS) &&
+                foldersToDo.length < MAX_FOLDERS_TO_SEARCH) {
+                foldersToDo.push(filePath);
+            }
+        };
+
+        const searchNextDir = () => {
+            if (foldersHead >= foldersToDo.length) {
+                return;
+            }
+            const folder = foldersToDo[foldersHead++];
+
+            const dir = Gio.file_new_for_path(folder);
+            let enumerator;
+            let timer = Date.now();
+            if (FILE_SEARCH_DEBUG) {
+                log("searching: " + folder);
+            }
+
+            dir.enumerate_children_async('standard::name,standard::type,standard::is-symlink,standard::icon,standard::content-type',
+                Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, null, (source, result) => {
+                try {
+                    enumerator = source.enumerate_children_finish(result);
+                } catch(e) {
+                    global.logWarning('Cinnamenu file search:' + e.message);
+                    return;
+                }
+                if (!this.searchActive || thisSearchId !== this.currentSearchId) {
+                    if (enumerator) {
+                        enumerator.close_async(GLib.PRIORITY_DEFAULT, null, null);
+                    }
+                    return;
+                }
+
+                //find matching files and folders in directory
+                enumerator.next_files_async(1000, GLib.PRIORITY_DEFAULT, null, (source, result) => {
+                    let fileInfos;
+                    try {
+                        fileInfos = source.next_files_finish(result);
+                    } catch(e) {
+                        global.logWarning('Cinnamenu file search:' + e.message);
+                    }
+                    if (!this.searchActive || thisSearchId !== this.currentSearchId) {
+                        enumerator.close_async(GLib.PRIORITY_DEFAULT, null, null);
+                        return;
+                    }
+                    if (fileInfos) {
+                        fileInfos.forEach((fileInfo) => {
+                            processFileInfo(folder, fileInfo);
+                        });
+                    }
+
+                    if (FILE_SEARCH_DEBUG) {
+                        log("todo: " + foldersToDo.length + " done: " + foldersHead + " time: " + (Date.now() - timer) + " : total " + (Date.now() - total_timer));
+                    }
+                    // Update display of results at intervals or when search completed.
+                    if (foldersHead >= foldersToDo.length || Date.now() - lastUpdateTime > updateInterval) {
+                        if (results.length > 0 && this.searchActive &&
+                                                                thisSearchId === this.currentSearchId) {
+                            returnBatch(results);
+                            results.length = 0;
+                        }
+                        lastUpdateTime = Date.now();
+                        updateInterval *= 2; // Progressively longer update intervals.
+                    }
+
+                    // Continue search if not completed.
+                    if (foldersHead < foldersToDo.length) {
+                        Meta.later_add(Meta.LaterType.IDLE, () => searchNextDir());
+                    }
+                    if (enumerator) {
+                        enumerator.close_async(GLib.PRIORITY_DEFAULT, null, null);
+                    }
+                }); // end of next_files_async
+            }); // end of enumerate_children_async
+        }; // end searchNextDir()
+
+        searchNextDir();
     }
 
     /* Below are all functions creating arrays of app objects excluding _doSearch() and
@@ -1969,11 +1629,7 @@ class CinnamenuApplet extends TextIconApplet {
                 description: _('Click to insert'),
                 isSearchResult: true,
                 deleteAfterUse: true,
-                emoji: EMOJI[i][EMOJI_CODE],
-                activate: () => {
-                    const clipboard = St.Clipboard.get_default();
-                    clipboard.set_text(St.ClipboardType.CLIPBOARD, EMOJI[i][EMOJI_CODE]);
-                }
+                emoji: EMOJI[i][EMOJI_CODE]
             });
         }
 

@@ -2,7 +2,6 @@ const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Atk = imports.gi.Atk;
 const Clutter = imports.gi.Clutter;
-const Util = imports.misc.util;
 const St = imports.gi.St;
 const XApp = imports.gi.XApp;
 const Main = imports.ui.main;
@@ -151,7 +150,7 @@ class SidebarButton {
 
     openContextMenu(e) {
         hideTooltipIfVisible();
-        this.applet.display.contextMenu.openAppContextMenu(this.app, e, this.actor, this);
+        this.applet.display.contextMenu.openAppContextMenu(e, this);
     }
 
     handleEnter(actor, event) {
@@ -199,6 +198,7 @@ class SidebarButton {
 
         if (this.icon) {
             this.icon.destroy();
+            this.icon = null;
         }
         this.actor.destroy();
     }

@@ -16,7 +16,8 @@ const {
     _,
     launchPamacForApp,
     setAccessibleFocus,
-    setAccessibleEnabled
+    setAccessibleEnabled,
+    copyToClipboardAndPaste
 } = thisExtension.imports['./utils'];
 const {MODABLE, MODED} = thisExtension.imports['./emoji'];
 
@@ -25,7 +26,6 @@ class ContextMenuItem extends PopupBaseMenuItem {
         super({focusOnHover: false});
         this.applet = applet;
         this.has_focus = false;
-        this.insensitive = insensitive;
 
         if (iconName) {
             const icon = new St.Icon({
@@ -38,12 +38,11 @@ class ContextMenuItem extends PopupBaseMenuItem {
 
         this.label = new St.Label({text: label});
         this.addActor(this.label);
-        this.actor.set_label_actor(this.label);
         this.actor.set_accessible_name(label);
 
         this.signals = new SignalManager(null);
         this.action = action;
-        if (this.action === null && !insensitive) { // "Open with" subtitle item
+        if (this.action === null && !insensitive) { // "Open with" item
             this.actor.add_style_class_name('popup-subtitle-menu-item');
             this.actor.accessible_role = Atk.Role.HEADING;
         } else if (insensitive) { // greyed out item
@@ -114,22 +113,22 @@ var ContextMenu = class ContextMenu {
         this.isOpen = false;
     }
 
-    openAppContextMenu(app, e, buttonActor, callerButton = null) {
+    openAppContextMenu(e, callerButton) {
         //e is used to position context menu at mouse coords. If keypress opens menu then
         //e is undefined and buttonActor position is used instead.
         this.contextMenuButtons.forEach(button => button.destroy());
         this.contextMenuButtons = [];
 
         //------populate menu
-        if (app.isApplication) {
-            this._populateContextMenu_apps(app);
-        } else if (app.isFolderviewFile || app.isDirectory ||
-                   app.isRecentFile || app.isFavoriteFile) {
-            if (!this._populateContextMenu_files(app)) {
+        if (callerButton.app.isApplication) {
+            this._populateContextMenu_apps(callerButton.app);
+        } else if (callerButton.app.isFolderviewFile || callerButton.app.isDirectory ||
+                   callerButton.app.isRecentFile || callerButton.app.isFavoriteFile) {
+            if (!this._populateContextMenu_files(callerButton.app)) {
                 return;
             }
-        } else if (app.isSearchResult && app.emoji) {
-            const i = MODABLE.indexOf(app.emoji);//Find if emoji is in list of emoji that can have
+        } else if (callerButton.app.isSearchResult && callerButton.app.emoji) {
+            const i = MODABLE.indexOf(callerButton.app.emoji);//Find if emoji is in list of emoji that can have
                                                  //skin tone modifiers.
             if (i < 0) {
                 return;
@@ -140,20 +139,10 @@ var ContextMenu = class ContextMenu {
                 const item = new ContextMenuItem(this.applet, newEmoji + ' ' + text, null,
                     () => {
                         this.applet.menu.close();
-                        const clipboard = St.Clipboard.get_default();
-                        clipboard.set_text(St.ClipboardType.CLIPBOARD, newEmoji);
-                        Meta.later_add(Meta.LaterType.IDLE,
-                            () => {
-                                // Simulate "ctrl+v".
-                                const seat = Clutter.get_default_backend().get_default_seat();
-                                const virtualDevice = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-                                const time_us = GLib.get_monotonic_time();
-                                virtualDevice.notify_keyval(time_us, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
-                                virtualDevice.notify_keyval(time_us, Clutter.KEY_v, Clutter.KeyState.PRESSED);
-                                virtualDevice.notify_keyval(time_us, Clutter.KEY_v, Clutter.KeyState.RELEASED);
-                                virtualDevice.notify_keyval(time_us, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
-                            }
-                        );
+                        Meta.later_add(Meta.LaterType.IDLE, () => {
+                            copyToClipboardAndPaste(newEmoji);
+                            return GLib.SOURCE_REMOVE;
+                        });
                     }
                 );
                 this.menu.addMenuItem(item);
@@ -167,10 +156,10 @@ var ContextMenu = class ContextMenu {
         } else {
             return;
         }
-        this._showMenu(e, buttonActor, callerButton);
+        this._showMenu(e, callerButton);
     }
 
-    openCategoryContextMenu(categoryId, e, buttonActor, callerButton = null) {
+    openCategoryContextMenu(e, callerButton) {
         //e is used to position context menu at mouse coords. If keypress opens menu then
         //e is undefined and buttonActor position is used instead.
         this.contextMenuButtons.forEach(button => button.destroy());
@@ -181,14 +170,14 @@ var ContextMenu = class ContextMenu {
             this.menu.addMenuItem(item);
             this.contextMenuButtons.push(item);
         };
-        if (categoryId.startsWith('/')) {
+        if (callerButton.id.startsWith('/')) {
             addMenuItem(new ContextMenuItem(this.applet, _('Remove category'), 'user-trash',
                 () => {
-                    if (categoryId === GLib.get_home_dir()) {
+                    if (callerButton.id === GLib.get_home_dir()) {
                         this.applet.settings.showHomeFolder = false;
                         this.applet._onShowHomeFolderChange();
                     } else {
-                        this.applet.removeFolderCategory(categoryId);
+                        this.applet.removeFolderCategory(callerButton.id);
                     }
                     this.applet.display.categoriesView.update();
                     this.close();
@@ -204,7 +193,7 @@ var ContextMenu = class ContextMenu {
             }
         ));
 
-        this._showMenu(e, buttonActor, callerButton);
+        this._showMenu(e, callerButton);
     }
 
     openAppsViewContextMenu(event) {
@@ -223,14 +212,14 @@ var ContextMenu = class ContextMenu {
                             () => {
                                 this.applet.settings.allAppsOldStyle = false;
                                 this.close(false);
-                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
+                                this.applet.setActiveCategory(this.applet.currentCategory);
                             }));
             } else {
                 addMenuItem(new ContextMenuItem(this.applet, _('Single list style'), null,
                             () => {
                                 this.applet.settings.allAppsOldStyle = true;
                                 this.close(false);
-                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
+                                this.applet.setActiveCategory(this.applet.currentCategory);
                             }));
             }
         } else if (this.applet.currentCategory.startsWith('/')) {
@@ -239,22 +228,22 @@ var ContextMenu = class ContextMenu {
                             () => {
                                 this.applet.settings.showHiddenFiles = false;
                                 this.close(false);
-                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
+                                this.applet.setActiveCategory(this.applet.currentCategory);
                             }));
             } else {
                 addMenuItem(new ContextMenuItem(this.applet, _('Show hidden files'), null,
                             () => {
                                 this.applet.settings.showHiddenFiles = true;
                                 this.close(false);
-                                this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
+                                this.applet.setActiveCategory(this.applet.currentCategory);
                             }));
             }
         }
 
-        this._showMenu(event, null, null);
+        this._showMenu(event, null);
     }
 
-    _showMenu(e, buttonActor, callerButton = null) {
+    _showMenu(e, callerButton) {
         //----Position and open context menu----
         this.isOpen = true;
         this.applet.resizer.inhibit_resizing = true;
@@ -269,7 +258,7 @@ var ContextMenu = class ContextMenu {
         if (e) {
             [mx, my] = e.get_coords(); //get mouse position
         } else {//activated by keypress, no e supplied
-            [mx, my] = buttonActor.get_transformed_position();
+            [mx, my] = callerButton.actor.get_transformed_position();
             mx += 20;
             my += 20;
         }
@@ -547,9 +536,11 @@ var ContextMenu = class ContextMenu {
                     () => {
                         if (path === GLib.get_home_dir()) {
                             this.applet.settings.showHomeFolder = true;
+                            this.applet._onShowHomeFolderChange();
+                        } else {
+                            this.applet.addFolderCategory(path);
+                            this.applet.display.categoriesView.update();
                         }
-                        this.applet.addFolderCategory(path);
-                        this.applet.display.categoriesView.update();
                         this.close();
                     }
                 ));
@@ -589,7 +580,7 @@ var ContextMenu = class ContextMenu {
                             Main.notify(_('Error while moving file to trash:'), e.message);
                         }
                         this.close(false);
-                        this.applet.setActiveCategory(this.applet.currentCategory, 'apps');
+                        this.applet.setActiveCategory(this.applet.currentCategory);
                     }
                 ));
             } else { // show insensitive item

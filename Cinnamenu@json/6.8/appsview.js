@@ -21,7 +21,8 @@ const {
     getThumbnail_gicon,
     showTooltip,
     hideTooltipIfVisible,
-    scrollToButton
+    scrollToButton,
+    copyToClipboardAndPaste
 } = thisExtension.imports['./utils'];
 const ApplicationsViewMode = Object.freeze({LIST: 0, GRID: 1});
 const DescriptionPlacement = Object.freeze({TOOLTIP: 0, UNDER: 1, NONE: 2});
@@ -90,6 +91,8 @@ class AppButton {
             accessible_role: Atk.Role.MENU_ITEM
         });
 
+        this.actor.ownerButton = this;
+
         if (!isListView) {
             this.setGridButtonWidth();
         }
@@ -110,12 +113,8 @@ class AppButton {
         });
 
         // Accessibility
-        let accName = this.app.name;
-        if (this.applet.settings.descriptionPlacement === DescriptionPlacement.UNDER && this.app.description) {
-            accName += '. ' + this.app.description;
-        }
-        this.actor.set_accessible_name(accName);
-        if (this.applet.settings.descriptionPlacement === DescriptionPlacement.TOOLTIP && this.app.description) {
+        this.actor.set_accessible_name(this.app.name);
+        if (this.applet.settings.descriptionPlacement !== DescriptionPlacement.NONE && this.app.description) {
             setAccessibleDescription(this.actor, this.app.description);
         }
 
@@ -345,7 +344,7 @@ class AppButton {
             this.app.open_new_window(-1);
             this.applet.menu.close();
         } else if ((this.app.isDirectory && !this.app.isPlace) || this.app.isBackButton) {
-            this.applet.setActiveCategory(Gio.File.new_for_uri(this.app.uri).get_path(), 'apps');
+            this.applet.setActiveCategory(Gio.File.new_for_uri(this.app.uri).get_path());
             // don't menu.close()
         } else if (this.app.isFolderviewFile || this.app.isRecentFile ||
                    this.app.isFavoriteFile || (this.app.isDirectory && this.app.isPlace)) {
@@ -359,25 +358,14 @@ class AppButton {
         } else if (this.app.isClearRecentsButton) {
             this.applet.recentApps.clear();
             this.applet.recentManagerDefault.purge_items();
-            this.applet.setActiveCategory('recents', 'apps');
+            this.applet.setActiveCategory('recents');
             // don't menu.close
         } else if (this.app.isSearchResult && this.app.emoji) {
             this.applet.menu.close();
-            Meta.later_add(Meta.LaterType.IDLE,
-                () => {
-                    const clipboard = St.Clipboard.get_default();
-                    clipboard.set_text(St.ClipboardType.CLIPBOARD, this.app.emoji);
-
-                    // Simulate "ctrl+v".
-                    const seat = Clutter.get_default_backend().get_default_seat();
-                    const virtualDevice = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-                    const time_us = GLib.get_monotonic_time();
-                    virtualDevice.notify_keyval(time_us, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
-                    virtualDevice.notify_keyval(time_us, Clutter.KEY_v, Clutter.KeyState.PRESSED);
-                    virtualDevice.notify_keyval(time_us, Clutter.KEY_v, Clutter.KeyState.RELEASED);
-                    virtualDevice.notify_keyval(time_us, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
-                }
-            );
+            Meta.later_add(Meta.LaterType.IDLE, () => {
+                copyToClipboardAndPaste(this.app.emoji);
+                return GLib.SOURCE_REMOVE;
+            });
         } else if (this.app.isSearchResult || this.app.isPlace) {
             this.app.activate(this.app);
             this.applet.menu.close();
@@ -400,7 +388,7 @@ class AppButton {
     openContextMenu(e) {
         this._setButtonStyleSelected();
         hideTooltipIfVisible();
-        this.applet.display.contextMenu.openAppContextMenu(this.app, e, this.actor, this);
+        this.applet.display.contextMenu.openAppContextMenu(e, this);
     }
 
     _resetAllAppsOpacity() {
@@ -416,7 +404,9 @@ class AppButton {
         this.label.destroy();
         if (this.icon) {
             this.icon.destroy();
+            this.icon = null;
         }
+        this.actor.ownerButton = null;
         this.actor.destroy();
     }
 }
@@ -445,6 +435,8 @@ class Subheading {
             accessible_role: clickAction ? Atk.Role.PUSH_BUTTON : Atk.Role.PANEL
         });
         this.actor.add(this.subheading, {});
+
+        this.actor.ownerButton = this;
 
         if (this.clickAction) {
             let accName = subheadingText;
@@ -524,6 +516,7 @@ class Subheading {
         this.setFocused(false);
         this.signals.disconnectAllSignals();
         this.subheading.destroy();
+        this.actor.ownerButton = null;
         this.actor.destroy();
     }
 }
@@ -537,6 +530,7 @@ var AppsView = class AppsView {
     constructor(applet) {
         this.applet = applet;
         this.buttonStore = [];
+        this.subheadings = [];
         this.appsViewSignals = new SignalManager(null);
 
         this.applicationsListBox = new St.BoxLayout({ vertical: true });
@@ -617,8 +611,6 @@ var AppsView = class AppsView {
 
         this.column = 0;
         this.rownum = 0;
-
-        this.subheadings = [];
     }
 
     populate_add(appList, subheadingText = null, subheadingClickAction = null) {
@@ -702,18 +694,18 @@ var AppsView = class AppsView {
     }
 
     resizeGrid() {
-        this.applicationsGridBox.hide();//for performance
+        this.applicationsGridBox.hide(); // for performance
 
         const newcolumnCount = this.getGridValues().columns;
         if (this.currentGridViewColumnCount === newcolumnCount) {
-            //Number of columns are the same so just adjust button widths only.
+            // Number of columns are the same so just adjust button widths only.
             this.applicationsGridLayout.get_children().forEach(actor => {
                 if (actor.has_style_class_name('menu-application-button') ||
                         actor.has_style_class_name('menu-application-button-selected')) {
                     actor.width = this.getGridValues().columnWidth;
                 }
             });
-        } else {//Rearrange buttons to fit new number of columns.
+        } else { // Rearrange buttons to fit new number of columns.
             const buttons = this.applicationsGridLayout.get_children();
             this.applicationsGridLayout.remove_all_children();
             let column = 0;
@@ -725,13 +717,13 @@ var AppsView = class AppsView {
                     actor.has_style_class_name('menu-application-button-selected')) {
                     actor.width = newColumnWidth;
                     gridLayout.attach(actor, column, rownum, 1, 1);
-                    actor.layout_column = column;//used for key navigation
+                    actor.layout_column = column; // used for key navigation
                     column++;
                     if (column > newcolumnCount - 1) {
                         column = 0;
                         rownum++;
                     }
-                } else { //subheading label
+                } else { // subheading label
                     if (column !== 0) {
                         column = 0;
                         rownum++;
@@ -759,40 +751,32 @@ var AppsView = class AppsView {
     getActiveButtons() {
         const activeButtons = [];
         this.getActiveContainer().get_children().forEach(child => {
-            const foundButton = this.buttonStore.find(button => button.actor === child);
-            if (foundButton) {
-                activeButtons.push(foundButton);
-                return;
-            }
-            if (this.subheadings) {
-                const foundSubheading = this.subheadings.find(sub => sub.clickAction && sub.actor === child);
-                if (foundSubheading) {
-                    activeButtons.push(foundSubheading);
-                }
+            const owner = child.ownerButton;
+            if (owner instanceof AppButton ||
+                (owner instanceof Subheading && owner?.clickAction)) {
+                activeButtons.push(owner);
             }
         });
         return activeButtons;
     }
 
-    getFocusedActor() {
-        return this.getActiveContainer().get_children().find(
-            child => child.has_style_class_name('menu-application-button-selected'));
+    getFocusedButton() {
+        return this.getActiveButtons().find(child => child.has_focus);
     }
 
-    focusActor(actor) {
-        const foundBtn = this.getActiveButtons().find(btn => btn.actor === actor);
-        if (foundBtn && !foundBtn.has_focus) {
-            this.applet.display.clearFocusedActors();
-            foundBtn.handleEnter();
-            return true;
+    focusItemOrFirstItem(item) {
+        const foundButton = this.getActiveButtons().find(btn => btn === item);
+        if (foundButton) {
+            foundButton.handleEnter();
+        } else {
+            this.focusFirstItem();
         }
-        return false;
     }
 
     clearAppsView() {
         this.leaveAppsViewFocusedActor();
 
-        //destroy subheading labels
+        // destroy subheading labels
         if(this.subheadings){
             this.subheadings.forEach(subheading => subheading.destroy());
         }
@@ -815,7 +799,7 @@ var AppsView = class AppsView {
     }
 
     buttonStoreCleanup() {
-        //delete all buttons which won't be reused
+        // delete all buttons which won't be reused
         const buttonStore = this.buttonStore.filter(button => {
             if (button.app.deleteAfterUse) {
                 button.destroy();
@@ -835,6 +819,7 @@ var AppsView = class AppsView {
         this.applicationsBoxWrapper.destroy();
         this.applicationsScrollBox.destroy();
         this.buttonStore.forEach(button => { if (button) button.destroy(); });
+        this.subheadings.forEach(subheading => subheading.destroy());
         this.buttonStore = [];
     }
 }

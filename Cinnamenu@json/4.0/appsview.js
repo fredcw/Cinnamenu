@@ -98,7 +98,7 @@ class AppButton {
         this._setNewAppHighlightClass();
 
         //----------dnd--------------
-        
+
         if (this.app.isApplication) {
             this.actor._delegate = {
                 handleDragOver: (source) => {
@@ -149,7 +149,7 @@ class AppButton {
     _setButtonStyleSelected() {
         this.has_focus = true;
         this.actor.set_style_class_name('menu-application-button-selected');
-        
+
         this._addTileStyle();
     }
 
@@ -219,7 +219,7 @@ class AppButton {
         //------show tooltip
         if (this.appThis.settings.descriptionPlacement != DescriptionPlacement.TOOLTIP) {
             return Clutter.EVENT_STOP;
-        }  
+        }
         const SHOW_SEARCH_MARKUP_IN_TOOLTIP = true;
         const name = (this.app.nameWithSearchMarkup && SHOW_SEARCH_MARKUP_IN_TOOLTIP &&
             this.appThis.searchActive) ? this.app.nameWithSearchMarkup : this.app.name;
@@ -231,7 +231,7 @@ class AppButton {
             tooltipMarkup += '\n<span size="small">' + wordWrap(des) + '</span>';
         }
         tooltipMarkup = tooltipMarkup.replace(/&/g, '&amp;');
-        
+
         let [x, y] = this.actor.get_transformed_position();
         let {width, height} = this.actor;
         let center_x = false; //should tooltip x pos. be centered on x
@@ -323,7 +323,7 @@ class AppButton {
             this.appThis.recentApps.add(this.app.id);
             Util.spawn(['gksu', this.app.get_app_info().get_executable()]);
             this.appThis.menu.close();
-        } 
+        }
     }
 
     openContextMenu(e) {
@@ -518,7 +518,7 @@ class AppsView {
                 //set minimum top & bottom padding for appbuttons as theme node is designed for list view.
                 const buttonTopPadding = appButton.actor.get_theme_node().get_padding(St.Side.TOP);
                 const buttonBottomPadding = appButton.actor.get_theme_node().get_padding(St.Side.BOTTOM);
-                
+
                 const MIN_PADDING = 8;
                 if (buttonTopPadding < MIN_PADDING) {
                     appButton.actor.style += `padding-top: ${MIN_PADDING}px; `;
@@ -600,7 +600,7 @@ class AppsView {
         const minColumnWidth = Math.max(140, this.appThis.settings.appsGridIconSize * 1.2);
         const columns = Math.floor(appsBoxWidth / (minColumnWidth * global.ui_scale));
         const columnWidth = Math.floor(appsBoxWidth / columns);
-        
+
         return {columnWidth: columnWidth, columns: columns};
     }
 

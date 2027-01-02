@@ -2,7 +2,7 @@
 
 Cinnamenu
 ========
-_Version: 5.7.10 (updated 28/12/26)_ (Add Unicode chars, improve key nav)
+_Version: 5.7.11 (updated 2/1/27)_ (Minor bug fixes and performance improvements)
 
 Cinnamenu is a full featured alternative to the standard Cinnamon menu with grid layout and customisation options.
 

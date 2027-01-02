@@ -7750,7 +7750,7 @@ var EMOJI = [
 ],
 
 [ null, _('Unicode') ],
-  // Punctuation, Dashes, Bullets & Quotes
+// Punctuation, Dashes, Bullets & Quotes
 ['•', 'bullet', 'dot point list circle centered middle'],
 ['·', 'middle dot', 'middot interpunct centered dot bullet separator'],
 ['‣', 'triangular bullet', 'triangle point list'],

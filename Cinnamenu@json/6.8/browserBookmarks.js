@@ -121,11 +121,11 @@ function readFirefoxProfiles(browser) {
     if (!Gda) return [];
 
     let profilesFile, profileDir, bookmarksFile;
-    let foundApps = Cinnamon.AppSystem.get_default().lookup_desktop_wmclass(browser);
-    if (!foundApps || foundApps.length === 0) {
+    let browserApp = Cinnamon.AppSystem.get_default().lookup_desktop_wmclass(browser);
+    if (!browserApp) {
         return [];
     }
-    let appInfo = foundApps.get_app_info();
+    let appInfo = browserApp.get_app_info();
     let firefoxDir;
     if (browser === 'firefox') {
         firefoxDir = GLib.build_filenamev([GLib.get_home_dir(), '.mozilla', 'firefox']);

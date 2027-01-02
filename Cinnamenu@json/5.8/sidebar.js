@@ -150,7 +150,7 @@ class SidebarButton {
 
     openContextMenu(e) {
         hideTooltipIfVisible();
-        this.applet.display.contextMenu.openAppContextMenu(this.app, e, this.actor, this);
+        this.applet.display.contextMenu.openAppContextMenu(e, this);
     }
 
     handleEnter(actor, event) {
@@ -198,6 +198,7 @@ class SidebarButton {
 
         if (this.icon) {
             this.icon.destroy();
+            this.icon = null;
         }
         this.actor.destroy();
     }

@@ -14,14 +14,6 @@ const {
     setAccessibleEnabled
 } = thisExtension.imports['./utils'];
 
-let buttonTimeoutId = null;
-function clearButtonTimeout() {
-    if (buttonTimeoutId) {
-        clearTimeout(buttonTimeoutId);
-        buttonTimeoutId = null;
-    }
-}
-
 class CategoryButton {
     constructor(applet, category_id, category_name, icon_name, gicon) {
         this.applet = applet;
@@ -32,6 +24,7 @@ class CategoryButton {
         // selected category (this.applet.currentCategory)
         this.has_focus = false;
         this.id = category_id;
+        this.buttonTimeoutId = null;
         this.actor = new St.BoxLayout({
             style_class: 'menu-category-button',
             reactive: true,
@@ -96,7 +89,7 @@ class CategoryButton {
                 this.applet.settings.categories = categories;
                 this.applet.display.categoriesView.resetAllCategoriesOpacity();
                 this.applet.display.categoriesView.update();
-                this.applet.setActiveCategory(this.applet.currentCategory);
+                this.applet.setActiveCategory(this.applet.currentCategory, {focusTarget: 'category'});
                 return true;
             },
             getDragActorSource: () => this.actor,
@@ -162,7 +155,14 @@ class CategoryButton {
     }
 
     selectCategory() {
-        this.applet.setActiveCategory(this.id, 'category');
+        this.applet.setActiveCategory(this.id, {focusTarget: 'category'});
+    }
+
+    clearButtonTimeout() {
+        if (this.buttonTimeoutId) {
+            clearTimeout(this.buttonTimeoutId);
+            this.buttonTimeoutId = null;
+        }
     }
 
     handleEnter(actor, event) {
@@ -173,9 +173,9 @@ class CategoryButton {
         // When "activate categories on click" is off, don't enter this button if mouse is moving
         // quickly towards appviews, i.e. badAngle === true.
         if (event && !this.applet.settings.categoryClick && this.applet.display.badAngle) {
-            clearButtonTimeout();
+            this.clearButtonTimeout();
             // badAngle now but check again in a short while
-            buttonTimeoutId = setTimeout(
+            this.buttonTimeoutId = setTimeout(
                 () => {
                     this.applet.display.updateMouseTracking();
                     this.handleEnter(actor, event);
@@ -193,7 +193,7 @@ class CategoryButton {
         }
 
         this.setFocused(true);
-        clearButtonTimeout();
+        this.clearButtonTimeout();
 
         // No need to re-select if current category is already selected, but still keep focus/hover.
         if (this.id === this.applet.currentCategory ||
@@ -231,7 +231,7 @@ class CategoryButton {
             this.actor.remove_style_pseudo_class('hover');
         }
 
-        clearButtonTimeout();
+        this.clearButtonTimeout();
     }
 
     _handleButtonRelease(actor, event) {
@@ -255,7 +255,7 @@ class CategoryButton {
     }
 
     openContextMenu(e) {
-        this.applet.display.contextMenu.openCategoryContextMenu(this.id, e, this.actor, this);
+        this.applet.display.contextMenu.openCategoryContextMenu(e, this);
     }
 
     disable() {
@@ -272,6 +272,7 @@ class CategoryButton {
     }
 
     destroy() {
+        this.clearButtonTimeout();
         this.setFocused(false);
         this.signals.disconnectAllSignals();
         this.label.destroy();
@@ -426,7 +427,7 @@ var CategoriesView = class CategoriesView {
         this.applet.apps.getDirs().forEach(dir => {
             const button = this.buttons.find(btn => btn.id === dir.dirId);
             if (button) {
-            button.setHighlight(this.applet.apps.dirHasNewApp(dir.dirId));
+                button.setHighlight(this.applet.apps.dirHasNewApp(dir.dirId));
             }
         });
     }

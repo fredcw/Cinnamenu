@@ -119,18 +119,18 @@ function readFirefoxProfiles(browser) {
     if (!Gda) return [];
 
     let profilesFile, profileDir, bookmarksFile;
-    let foundApps = Cinnamon.AppSystem.get_default().lookup_desktop_wmclass(browser);
-    if (!foundApps || foundApps.length === 0) {
+    let browserApp = Cinnamon.AppSystem.get_default().lookup_desktop_wmclass(browser);
+    if (!browserApp) {
         return [];
     }
-    let appInfo = foundApps.get_app_info();
+    let appInfo = browserApp.get_app_info();
     let firefoxDir;
     if (browser === 'firefox') {
         firefoxDir = GLib.build_filenamev([GLib.get_home_dir(), '.mozilla', 'firefox']);
     } else { //librewolf
         firefoxDir = GLib.build_filenamev([GLib.get_home_dir(), '.librewolf']);
     }
-    
+
     profilesFile = Gio.File.new_for_path(GLib.build_filenamev([firefoxDir, 'profiles.ini']));
 
     if (!profilesFile.query_exists(null)) {
@@ -183,10 +183,10 @@ const readChromiumBookmarksFile = function(path, appInfo, thisAppletPath) {
         if (!bookmarksFile.query_exists(null)) {
             bookmarksFile = Gio.File.new_for_path(GLib.build_filenamev(
                                         [GLib.get_user_config_dir(), ...path, 'AccountBookmarks']));
-        if (!bookmarksFile.query_exists(null)) {
-            resolve([]);
-            return;
-        }
+            if (!bookmarksFile.query_exists(null)) {
+                resolve([]);
+                return;
+            }
         }
 
         readJSONAsync(bookmarksFile).then(function(jsonResult) {
@@ -282,7 +282,7 @@ var getWebBookmarksAsync = function(thisAppletPath) {
 
             promises.push(readChromiumBookmarksFile(path, appInfo, thisAppletPath));
         });
-        
+
         Promise.all(promises).then((results) => {
             bookmarks = [];
             results.forEach( result => bookmarks = bookmarks.concat(result));

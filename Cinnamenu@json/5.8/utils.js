@@ -3,6 +3,7 @@ const Gio = imports.gi.Gio;
 const Gettext = imports.gettext;
 const Mainloop = imports.mainloop;
 const St = imports.gi.St;
+const Clutter = imports.gi.Clutter;
 const Atk = imports.gi.Atk;
 const Main = imports.ui.main;
 const Util = imports.misc.util;
@@ -290,11 +291,11 @@ var getChromiumProfileDirs = function() {
         const path = browser[0];
         const wmClass = browser[1];
 
-        const foundApps = appSystem.lookup_desktop_wmclass(wmClass);
-        if (!foundApps || foundApps.length === 0) {
+        const browserApp = appSystem.lookup_desktop_wmclass(wmClass);
+        if (!browserApp) {
             return; //browser not installed
         }
-        const appInfo = foundApps.get_app_info();
+        const appInfo = browserApp.get_app_info();
 
         const addFolderIfExists = function(subfolder) {
             const bookmarksFile = Gio.File.new_for_path(GLib.build_filenamev(
@@ -406,8 +407,21 @@ var launchPamacForApp = function(app) {
             }
         });
     }
-}
+};
 
+var copyToClipboardAndPaste = (str) => {
+    const clipboard = St.Clipboard.get_default();
+    clipboard.set_text(St.ClipboardType.CLIPBOARD, str);
+
+    // Simulate "ctrl+v".
+    const seat = Clutter.get_default_backend().get_default_seat();
+    const virtualDevice = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const time_us = GLib.get_monotonic_time();
+    virtualDevice.notify_keyval(time_us, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+    virtualDevice.notify_keyval(time_us, Clutter.KEY_v, Clutter.KeyState.PRESSED);
+    virtualDevice.notify_keyval(time_us, Clutter.KEY_v, Clutter.KeyState.RELEASED);
+    virtualDevice.notify_keyval(time_us, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+};
 
 module.exports = {
     _,
@@ -424,5 +438,6 @@ module.exports = {
     searchStr,
     getChromiumProfileDirs,
     scrollToButton,
-    launchPamacForApp
+    launchPamacForApp,
+    copyToClipboardAndPaste
 };

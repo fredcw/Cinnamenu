@@ -1,5 +1,8 @@
 const St = imports.gi.St;
 const Atk = imports.gi.Atk;
+const Clutter = imports.gi.Clutter;
+const Cinnamon = imports.gi.Cinnamon;
+const Util = imports.misc.util;
 const {SignalManager} = imports.misc.signalManager;
 const {PopupMenuSection} = imports.ui.popupMenu;
 const {_} = require('./utils');
@@ -42,7 +45,7 @@ var Display = class Display {
         this.displaySignals.connect(
             this.searchView.searchEntryText,
             'key-press-event',
-            (...args) => this.applet._onMenuKeyPress(...args)
+            (...args) => this._onMenuKeyPress(...args)
         );
         this.bottomPane = new St.BoxLayout({});
         if (this.applet.settings.showSidebar && (sidebarPlacement === SidebarPlacement.TOP ||
@@ -270,6 +273,359 @@ var Display = class Display {
             this.applet.settings.customMenuWidth = menuWidth / global.ui_scale;
         }
     }
+
+//--------Key navigation---------
+
+    _getMenuFocusState() {
+        const contextMenuButtons = this.contextMenu.contextMenuButtons;
+        const appButtons = this.appsView.getActiveButtons();
+        const sidebarButtons = this.sidebar.getButtons();
+        const categoryButtons = this.categoriesView.buttons;
+
+        const focusedContextMenuItemIndex = this.contextMenu.getCurrentlyFocusedMenuItem();
+        const focusedAppItemIndex = appButtons.findIndex(button => button.has_focus);
+        const focusedSidebarItemIndex = sidebarButtons.findIndex(button => button.has_focus);
+        // When "activate categories on click" is set, currentlyActiveCategoryIndex and
+        // focusedCategoryIndex may not be the same.
+        const focusedCategoryIndex = categoryButtons.findIndex(button => button.has_focus);
+
+        let currentlyActiveCategoryIndex = categoryButtons.findIndex(button =>
+                                                this.applet.currentCategory === button.id ||
+                                                (button.id === 'emoji:' && this.applet.currentCategory.startsWith('emoji:')));
+        if (currentlyActiveCategoryIndex < 0) {
+            currentlyActiveCategoryIndex = 0;
+        }
+
+        return {
+            contextMenuButtons,
+            appButtons,
+            sidebarButtons,
+            categoryButtons,
+            focusedContextMenuItemIndex,
+            focusedAppItemIndex,
+            focusedSidebarItemIndex,
+            focusedCategoryIndex,
+            currentlyActiveCategoryIndex,
+            focusedContextMenuItemExists: focusedContextMenuItemIndex > -1,
+            focusedAppItemExists: focusedAppItemIndex > -1,
+            focusedSidebarItemExists: focusedSidebarItemIndex > -1,
+            focusedCategoryExists: focusedCategoryIndex > -1
+        };
+    }
+
+    _leaveCurrentlyFocusedItem(state) {
+        if (state.focusedContextMenuItemExists) {
+            state.contextMenuButtons[state.focusedContextMenuItemIndex].handleLeave();
+        } else if (state.focusedAppItemExists) {
+            state.appButtons[state.focusedAppItemIndex].handleLeave();
+        } else if (state.focusedSidebarItemExists) {
+            state.sidebarButtons[state.focusedSidebarItemIndex].handleLeave();
+        } else if (state.focusedCategoryExists) {
+            state.categoryButtons[state.focusedCategoryIndex].removeFocusAndHover();
+        }
+    }
+
+    _focusFirstAvailableAppOrPane(state) {
+        if (state.appButtons.length > 0) {
+            state.appButtons[0].handleEnter();
+        } else if (this.applet.settings.showSidebar && state.sidebarButtons.length > 0) {
+            state.sidebarButtons[0].handleEnter();
+        } else if (!this.applet.searchActive && this.applet.settings.showCategories && state.categoryButtons.length > 0) {
+            state.categoryButtons[state.currentlyActiveCategoryIndex].handleEnter();
+        }
+    }
+
+    _navigateTab(state, direction, applyRtlSwap = true) {
+        let dir = direction;
+        if (applyRtlSwap && St.Widget.get_default_direction() === St.TextDirection.RTL) {
+            dir = (dir === 'right') ? 'left' : 'right';
+        }
+
+        if (this.contextMenu.isOpen) {
+            if (state.focusedContextMenuItemExists) {
+                state.contextMenuButtons[state.focusedContextMenuItemIndex].handleEnter();
+            }
+            return;
+        }
+
+        const canShowCategories = !this.applet.searchActive && this.applet.settings.showCategories && state.categoryButtons.length > 0;
+        const canShowSidebar = this.applet.settings.showSidebar && state.sidebarButtons.length > 0;
+
+        if (dir === 'right') {
+            if (canShowCategories &&
+                (state.focusedSidebarItemExists || (state.focusedAppItemExists && !this.applet.settings.showSidebar))) {
+                state.categoryButtons[state.currentlyActiveCategoryIndex].handleEnter();
+            } else if (state.focusedAppItemExists && canShowSidebar) {
+                state.sidebarButtons[0].handleEnter();
+            } else {
+                this._focusFirstAvailableAppOrPane(state);
+            }
+        } else { // 'left'
+            if (state.focusedAppItemExists && canShowCategories) {
+                state.categoryButtons[state.currentlyActiveCategoryIndex].handleEnter();
+            } else if (canShowSidebar && (state.focusedCategoryExists ||
+                    (state.focusedAppItemExists && (this.applet.searchActive || !this.applet.settings.showCategories)))) {
+                state.sidebarButtons[0].handleEnter();
+            } else {
+                this._focusFirstAvailableAppOrPane(state);
+            }
+        }
+    }
+
+    _navigateHorizontal(state, direction) {
+        if (this.contextMenu.isOpen) {
+            if (state.focusedContextMenuItemExists) {
+                state.contextMenuButtons[state.focusedContextMenuItemIndex].handleEnter();
+            }
+            return;
+        }
+
+        const tabDir = direction > 0 ? 'right' : 'left';
+        if (state.focusedSidebarItemExists) {
+            if (this.applet.settings.sidebarPlacement === SidebarPlacement.LEFT ||
+                this.applet.settings.sidebarPlacement === SidebarPlacement.RIGHT) {
+                this._navigateTab(state, tabDir);
+            } else if (state.sidebarButtons.length > 0) {
+                const count = state.sidebarButtons.length;
+                const next = (state.focusedSidebarItemIndex + direction + count) % count;
+                state.sidebarButtons[next].handleEnter();
+            }
+        } else if (state.focusedCategoryExists) {
+            this._navigateTab(state, tabDir);
+            } else {
+            const focusedItem = state.focusedAppItemExists ? state.appButtons[state.focusedAppItemIndex] : null;
+            if (this.applet.settings.applicationsViewMode === ApplicationsViewMode.LIST ||
+                (focusedItem && focusedItem.isSubheading)) {
+                this._navigateTab(state, tabDir);
+            } else if (state.appButtons.length > 0) {
+                const count = state.appButtons.length;
+                const next = state.focusedAppItemExists
+                    ? (state.focusedAppItemIndex + direction + count) % count
+                    : 0;
+                state.appButtons[next].handleEnter();
+            }
+        }
+    }
+
+    _navigateContextMenu(contextMenuButtons, currentIndex, direction) {
+        const count = contextMenuButtons.length;
+        if (count === 0) {
+            return;
+                }
+
+        let nextIndex;
+        if (currentIndex < 0) {
+            nextIndex = direction > 0 ? 0 : count - 1;
+                } else {
+            nextIndex = (currentIndex + direction + count) % count;
+                }
+
+        for (let i = 0; i < count; i++) {
+            const candidate = contextMenuButtons[nextIndex];
+            if (candidate && candidate.action !== null) {
+                candidate.handleEnter();
+                return;
+            }
+            nextIndex = (nextIndex + direction + count) % count;
+        }
+    }
+
+    _navigateVertical(state, direction) {
+        if (this.contextMenu.isOpen) {
+            this._navigateContextMenu(state.contextMenuButtons, state.focusedContextMenuItemIndex, direction);
+            return;
+        }
+
+        if (state.focusedAppItemExists) {
+            const count = state.appButtons.length;
+            const currentIdx = state.focusedAppItemIndex;
+            const currentBtn = state.appButtons[currentIdx];
+
+            if (this.applet.settings.applicationsViewMode === ApplicationsViewMode.LIST || currentBtn.isSubheading) {
+                const next = (currentIdx + direction + count) % count;
+                state.appButtons[next].handleEnter();
+            } else if (direction > 0) { // grid view down
+                if (state.appButtons[currentIdx + 1]) {
+                    const column = currentBtn.actor.layout_column;
+                    let next = currentIdx + 1;
+                    while (!state.appButtons[next].isSubheading &&
+                           state.appButtons[next].actor.layout_column !== column &&
+                           state.appButtons[next + 1]) {
+                        next++;
+                    }
+                    state.appButtons[next].handleEnter();
+                } else {
+                    currentBtn.handleEnter();
+                }
+            } else { // grid view up
+                if (currentIdx > 0) {
+                    const column = currentBtn.actor.layout_column;
+                    let previous = currentIdx - 1;
+                    while (!state.appButtons[previous].isSubheading &&
+                           state.appButtons[previous].actor.layout_column !== column &&
+                           previous > 0) {
+                        previous--;
+                    }
+                    state.appButtons[previous].handleEnter();
+                } else {
+                    state.appButtons[0].handleEnter();
+                }
+            }
+        } else if (state.focusedSidebarItemExists) {
+            if (this.applet.settings.sidebarPlacement === SidebarPlacement.TOP) {
+                this._navigateTab(state, direction > 0 ? 'right' : 'left');
+            } else if (this.applet.settings.sidebarPlacement === SidebarPlacement.BOTTOM) {
+                this._navigateTab(state, direction > 0 ? 'left' : 'right');
+            } else if (state.sidebarButtons.length > 0) {
+                const count = state.sidebarButtons.length;
+                const next = (state.focusedSidebarItemIndex + direction + count) % count;
+                state.sidebarButtons[next].handleEnter();
+            }
+        } else if (state.focusedCategoryExists) {
+            const count = state.categoryButtons.length;
+            const next = (state.focusedCategoryIndex + direction + count) % count;
+            state.categoryButtons[next].handleEnter();
+        } else {
+            this._focusFirstAvailableAppOrPane(state);
+        }
+    }
+
+    _onMenuKeyPress(actor, event) {
+        if (this.applet.resizer.resizingInProgress) {
+            return Clutter.EVENT_STOP;
+        }
+
+        const symbol = event.get_key_symbol();
+        const keyCode = event.get_key_code();
+        const modifierState = Cinnamon.get_event_state(event);
+
+        const ctrlKey = modifierState === Clutter.ModifierType.CONTROL_MASK;
+        const shiftKey = modifierState === Clutter.ModifierType.SHIFT_MASK;
+        const altKey = modifierState === Clutter.ModifierType.MOD1_MASK;
+        //const altgrKey = modifierState === 128;
+        const noModifiers = modifierState === 0;
+
+        //Because Clutter.EVENT_PROPAGATE is returned on KEY_Left and KEY_Right, ignore duplicate
+        //event emitted by ibus. https://github.com/linuxmint/cinnamon-spices-applets/issues/3294
+        if (!this.lastKeyEventTime) this.lastKeyEventTime = 0;
+        const now = Date.now();
+        if ((symbol === Clutter.KEY_Left || symbol === Clutter.KEY_KP_Left
+                    || symbol === Clutter.KEY_Right || symbol === Clutter.KEY_KP_Right)
+                    && noModifiers && (now - this.lastKeyEventTime) <= 80) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        this.lastKeyEventTime = now;
+
+        const state = this._getMenuFocusState();
+
+        switch (true) {
+        case (symbol === Clutter.KEY_KP_Enter || symbol === Clutter.KP_Enter ||
+                                            symbol === Clutter.KEY_Return) && ctrlKey:
+        case symbol === Clutter.KEY_Menu && noModifiers:
+            if (this.contextMenu.isOpen) {
+                this.contextMenu.close();
+            } else if (state.focusedAppItemExists && state.appButtons[state.focusedAppItemIndex].openContextMenu) {
+                state.appButtons[state.focusedAppItemIndex].openContextMenu();
+            } else if (state.focusedSidebarItemExists) {
+                state.sidebarButtons[state.focusedSidebarItemIndex].openContextMenu();
+            } else if (state.focusedCategoryExists) {
+                state.categoryButtons[state.focusedCategoryIndex].openContextMenu();
+            }
+            return Clutter.EVENT_STOP;
+        case (symbol === Clutter.KP_Enter || symbol === Clutter.KEY_KP_Enter ||
+                                        symbol === Clutter.KEY_Return) && noModifiers:
+            if (this.contextMenu.isOpen) {
+                if (state.focusedContextMenuItemExists) {
+                    state.contextMenuButtons[state.focusedContextMenuItemIndex].activate();
+                }
+            } else if (state.focusedAppItemExists) {
+                state.appButtons[state.focusedAppItemIndex].activate();
+            } else if (state.focusedSidebarItemExists) {
+                state.sidebarButtons[state.focusedSidebarItemIndex].activate();
+            } else if (state.focusedCategoryExists) {
+                state.categoryButtons[state.focusedCategoryIndex].selectCategory();
+            }
+            return Clutter.EVENT_STOP;
+        case (symbol === Clutter.unicode_to_keysym("d".charCodeAt(0)) || keyCode === 40 ) && ctrlKey:
+            if (state.focusedAppItemExists && state.appButtons[state.focusedAppItemIndex].app?.isApplication) {
+                const desktop_file_path = state.appButtons[state.focusedAppItemIndex].app.desktop_file_path;
+                Util.spawn(['xdg-open', desktop_file_path]);
+                this.applet.menu.close();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        case (symbol === Clutter.KEY_KP_Enter || symbol === Clutter.KP_Enter ||
+                    symbol === Clutter.KEY_Return) && shiftKey &&
+                    GLib.getenv("XDG_SESSION_TYPE")?.toLowerCase() !== "wayland":
+            if (state.focusedAppItemExists && state.appButtons[state.focusedAppItemIndex].app?.isApplication) {
+                state.appButtons[state.focusedAppItemIndex].activateAsRoot();
+                this.applet.menu.close();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        case (symbol === Clutter.KEY_Up || symbol === Clutter.KEY_KP_Up) && noModifiers:
+            this._leaveCurrentlyFocusedItem(state);
+            this._navigateVertical(state, -1);
+            return Clutter.EVENT_STOP;
+        case (symbol === Clutter.KEY_Down || symbol === Clutter.KEY_KP_Down) && noModifiers:
+            this._leaveCurrentlyFocusedItem(state);
+            this._navigateVertical(state, 1);
+            return Clutter.EVENT_STOP;
+        case (symbol === Clutter.KEY_Right || symbol === Clutter.KEY_KP_Right) && noModifiers:
+            this._leaveCurrentlyFocusedItem(state);
+            this._navigateHorizontal(state, 1);
+            return Clutter.EVENT_PROPAGATE; // so that left/right can also be used to navigate search entry
+        case (symbol === Clutter.KEY_Left || symbol === Clutter.KEY_KP_Left) && noModifiers:
+            this._leaveCurrentlyFocusedItem(state);
+            this._navigateHorizontal(state, -1);
+            return Clutter.EVENT_PROPAGATE; // so that left/right can also be used to navigate search entry
+        case (symbol === Clutter.Tab || symbol === Clutter.KEY_Tab) && noModifiers:
+            this._leaveCurrentlyFocusedItem(state);
+            // In RTL, tabLeft() and tabRight() are already swapped inside _navigateTab when applyRtlSwap=true,
+            // so pass applyRtlSwap=false here to keep Tab advancing forward logically.
+            this._navigateTab(state, 'right', false);
+            return Clutter.EVENT_STOP;
+        case (symbol === Clutter.KEY_ISO_Left_Tab || symbol === Clutter.ISO_Left_Tab ||
+                            (symbol === Clutter.Tab || symbol === Clutter.KEY_Tab) && shiftKey):
+            this._leaveCurrentlyFocusedItem(state);
+            this._navigateTab(state, 'left', false);
+            return Clutter.EVENT_STOP;
+        case symbol === Clutter.Tab && altKey:
+            this.applet.menu.close(); // Close menu as alt-tab is used for app-switcher in cinnamon
+            return Clutter.EVENT_STOP;
+        case (symbol === Clutter.Escape || symbol === Clutter.KEY_Escape) && noModifiers:
+            if (this.contextMenu.isOpen) {
+                this.contextMenu.close();
+            } else {
+                this.applet.menu.close();
+            }
+            return Clutter.EVENT_STOP;
+        case symbol === Clutter.KEY_Page_Up && noModifiers:
+            this._leaveCurrentlyFocusedItem(state);
+            if (state.focusedAppItemExists && state.appButtons.length > 0) {
+                state.appButtons[0].handleEnter();
+            } else if (state.focusedSidebarItemExists && state.sidebarButtons.length > 0) {
+                state.sidebarButtons[0].handleEnter();
+            } else if (state.categoryButtons.length > 0) {
+                state.categoryButtons[0].handleEnter();
+            }
+            return Clutter.EVENT_STOP;
+        case symbol === Clutter.KEY_Page_Down && noModifiers:
+            this._leaveCurrentlyFocusedItem(state);
+            if (state.focusedAppItemExists && state.appButtons.length > 0) {
+                state.appButtons[state.appButtons.length - 1].handleEnter();
+            } else if (state.focusedSidebarItemExists && state.sidebarButtons.length > 0) {
+                state.sidebarButtons[state.sidebarButtons.length - 1].handleEnter();
+            } else if (state.categoryButtons.length > 0) {
+                state.categoryButtons[state.categoryButtons.length - 1].handleEnter();
+            }
+            return Clutter.EVENT_STOP;
+        default:
+            return Clutter.EVENT_PROPAGATE;
+        }
+    }
+
+//-------------------------------
 
     destroy() {
         this.displaySignals.disconnectAllSignals();
